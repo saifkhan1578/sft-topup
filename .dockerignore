@@ -1,0 +1,11 @@
+.git
+.github
+*.md
+*.txt
+*.sql
+.env
+reset-admin.php
+
+reset-admin-v2.php
+*.sql
+config.secrets.php

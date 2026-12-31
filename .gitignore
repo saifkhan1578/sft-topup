@@ -1,0 +1,9 @@
+.env
+config.secrets.php.bak
+uploads/*
+!uploads/.gitkeep
+
+reset-admin-v2.php
+*.sql
+config.secrets.php
+.env

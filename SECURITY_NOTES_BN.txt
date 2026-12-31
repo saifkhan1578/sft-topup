@@ -1,0 +1,24 @@
+SFT TOPUP SECURE V16
+
+মূল security fixes:
+- Gateway transaction globally single-use claim.
+- Wallet credit/debit idempotency with wallet_action_claims.
+- Wallet changes require an active DB transaction.
+- Wallet arithmetic rounded at database level to 2 decimals.
+- Negative wallet balance is rejected.
+- Deposit credit, purchase debit, refund, deposit bonus, spin cashback and referral bonuses use deterministic idempotency keys.
+- Spin consumption + reward are atomic in one transaction.
+- Provider/order replay protection retained.
+- Duplicate/late provider failure cannot refund an already completed/refunded order.
+- Add-money reference uses cryptographically random bytes instead of uniqid().
+- Wallet display no longer animates from 0, so it cannot visually look like the balance temporarily disappears.
+
+SETUP:
+1. Backup website files and database first.
+2. Upload/extract V16.
+3. Keep the existing config.secrets.php.
+4. Run SECURITY_MIGRATION.sql once in phpMyAdmin. It is safe to run again because it uses CREATE TABLE IF NOT EXISTS.
+5. Test registration, login, Google login, add money, wallet purchase, failed provider refund, and order history.
+
+Important:
+No software can honestly be guaranteed 100% unhackable. V16 removes the identified wallet replay/double-credit/race paths, but hosting, gateway/provider behavior, credentials, and server configuration still matter.

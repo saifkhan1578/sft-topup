@@ -1,0 +1,18 @@
+{
+  "id": "./index.php",
+  "name": "SFT TOPUP",
+  "short_name": "SFT TOPUP",
+  "description": "Fast and secure game diamond top-up service.",
+  "start_url": "./index.php",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#050814",
+  "theme_color": "#5648c8",
+  "orientation": "portrait",
+  "prefer_related_applications": false,
+  "icons": [
+    { "src": "./assets/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "./assets/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "./assets/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

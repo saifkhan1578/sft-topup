@@ -1,0 +1,46 @@
+Options -Indexes -MultiViews
+ServerSignature Off
+
+# Block secrets, logs, docs, SQL, backups
+<FilesMatch "(^\.|\.(txt|md|log|lock|sql|bak|old|orig|swp|ini|zip|tar|gz|env)$|^config\.secrets.*\.php$|^webhook_log\.php$)">
+    Require all denied
+</FilesMatch>
+
+# Public files that must stay reachable
+<FilesMatch "^(manifest\.json|robots\.txt)$">
+    Require all granted
+</FilesMatch>
+
+# config.php is only meant to be included, never opened directly
+<Files "config.php">
+    Require all denied
+</Files>
+
+<IfModule mod_headers.c>
+    Header always set X-Content-Type-Options "nosniff"
+    Header always set X-Frame-Options "SAMEORIGIN"
+    Header always set Referrer-Policy "strict-origin-when-cross-origin"
+</IfModule>
+
+# Friendly pay link:  /pay/ab12xy  ->  pay.php?c=ab12xy
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+    RewriteRule ^pay/([A-Za-z0-9]{6,16})/?$ pay.php?c=$1 [L,QSA]
+# Order QR receipt:  /o/abc123xyz9  ->  order-verify.php?c=abc123xyz9
+    RewriteRule ^o/([A-Za-z0-9]{6,16})/?$ order-verify.php?c=$1 [L,QSA]
+</IfModule>
+
+php_flag display_errors off
+php_flag expose_php off
+
+# Speed: compress text + cache static assets in the browser
+<IfModule mod_deflate.c>
+    AddOutputFilterByType DEFLATE text/html text/css application/javascript application/json image/svg+xml
+</IfModule>
+<IfModule mod_expires.c>
+    ExpiresActive On
+    ExpiresByType image/png "access plus 30 days"
+    ExpiresByType image/jpeg "access plus 30 days"
+    ExpiresByType image/webp "access plus 30 days"
+    ExpiresByType audio/mpeg "access plus 30 days"
+</IfModule>

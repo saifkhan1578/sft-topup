@@ -1,0 +1,13 @@
+name: Keep alive + cron sync
+on:
+  schedule:
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ping healthz (keep Render awake)
+        run: curl -s -o /dev/null -w "healthz %{http_code}\n" --max-time 60 https://sft-topup.onrender.com/healthz.php || true
+      - name: Catalog cron sync (every run, secret from GitHub secrets)
+        run: curl -s --max-time 120 "https://sft-topup.onrender.com/cron-sync.php?secret=${{ secrets.CRON_SECRET }}" || true
