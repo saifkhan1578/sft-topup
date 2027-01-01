@@ -38,7 +38,7 @@ if (!hash_equals($configured_secret, $given_secret)) {
 }
 
 // USDT (EVM network, default BEP20): auto-credit any pending USDT deposits whose payment arrived (works even if the user closed the page).
-try { $usdt = usdt_scan_pending(true); if ($usdt['pending']) echo "USDT deposits pending: {$usdt['pending']}, credited: {$usdt['credited']}, confirming: {$usdt['confirming']}" . ($usdt['ok'] ? '' : ' (error: ' . $usdt['error'] . ')') . "\n"; } catch (Throwable $e) { echo "USDT scan error: " . $e->getMessage() . "\n"; }
+echo "[cron] polls start\n"; @ob_flush(); flush(); try { $usdt = usdt_scan_pending(true); if ($usdt['pending']) echo "USDT deposits pending: {$usdt['pending']}, credited: {$usdt['credited']}, confirming: {$usdt['confirming']}" . ($usdt['ok'] ? '' : ' (error: ' . $usdt['error'] . ')') . "\n"; } catch (Throwable $e) { echo "USDT scan error: " . $e->getMessage() . "\n"; }
 
 // Free Unipin: confirm orders whose callback never arrived (safe to run even without provider).
 try { $fu_checked = freeunipin_poll_processing(15); if ($fu_checked) echo "Free Unipin orders re-checked: $fu_checked\n"; } catch (Throwable $e) { echo "Free Unipin poll error: " . $e->getMessage() . "\n"; }
@@ -65,7 +65,7 @@ if (!$lock || !@flock($lock, LOCK_EX | LOCK_NB)) {
     exit;
 }
 
-@touch($lock_path);
+@touch($lock_path); echo "[cron] lock acquired\n"; @ob_flush(); flush();
 set_time_limit(110);
 
 // Free Unipin live catalog: new products auto-add, price changes auto-update
