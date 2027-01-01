@@ -72,7 +72,7 @@ set_time_limit(110);
 // (price_locked products keep Saif's manual price), removed packages disabled.
 try {
     $fu_start = date('Y-m-d H:i:s');
-    $fu = freeunipin_sync_live_catalog();
+    $GLOBALS['fu_stage_echo']=true; $fu = freeunipin_sync_live_catalog();
     $off = db()->prepare("UPDATE products SET status=0 WHERE provider_name='freeunipin' AND provider_source_id IS NOT NULL AND provider_source_id<>'' AND (provider_updated_at IS NULL OR provider_updated_at < ?) AND status=1");
     $off->execute([$fu_start]);
     echo "Free Unipin catalog sync: pages {$fu['pages']}, games added {$fu['games']}, packages added {$fu['packages_added']}, updated {$fu['packages_updated']}, unmapped " . (int)($fu['unknown'] ?? 0) . ", removed-disabled " . $off->rowCount() . "\n";

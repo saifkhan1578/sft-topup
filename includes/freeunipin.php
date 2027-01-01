@@ -268,12 +268,9 @@ function freeunipin_ensure_live_columns(): void {
     static $done = false;
     if ($done) return;
     $done = true;
-    foreach ([
-        'ALTER TABLE products ADD COLUMN provider_stock_count BIGINT NULL DEFAULT NULL',
-        'ALTER TABLE products ADD COLUMN provider_source_id VARCHAR(80) NULL DEFAULT NULL',
-    ] as $sql) {
-        try { db()->exec($sql); } catch (Throwable $e) { /* column already exists */ }
-    }
+    $cols=[]; try { foreach (db()->query('SHOW COLUMNS FROM products') as $r) $cols[(string)$r['Field']]=true; } catch (Throwable $e) {}
+    if (!isset($cols['provider_stock_count'])) { try { db()->exec('ALTER TABLE products ADD COLUMN provider_stock_count BIGINT NULL DEFAULT NULL'); } catch (Throwable $e) {} }
+    if (!isset($cols['provider_source_id'])) { try { db()->exec('ALTER TABLE products ADD COLUMN provider_source_id VARCHAR(80) NULL DEFAULT NULL'); } catch (Throwable $e) {} }
 }
 function freeunipin_public_fetch(string $url): string {
     if (!preg_match('#^https://freeunipin\.com/#i', $url)) return '';
@@ -450,7 +447,7 @@ function freeunipin_api_tag_map(): array {
     return ['by_id'=>$by_id, 'by_product'=>$by_product, 'by_name_price'=>$by_name_price, 'cost_by_tag'=>$cost_by_tag];
 }
 function freeunipin_sync_live_catalog(): array {
-    $t0=microtime(true); $stage=function($m) use($t0){ error_log('[fu-sync] '.$m.' +'.round(microtime(true)-$t0,1).'s'); };
+    $t0=microtime(true); $stage=function($m) use($t0){ $line='[fu-sync] '.$m.' +'.round(microtime(true)-$t0,1).'s'; error_log($line); if(!empty($GLOBALS['fu_stage_echo'])){ echo $line."\n"; @ob_flush(); flush(); } };
     $stage('start'); freeunipin_ensure_live_columns(); $stage('ensure');
     $category = freeunipin_public_fetch('https://freeunipin.com/category/1');
     if ($category === '') throw new RuntimeException('Could not read Free Unipin public catalog page.');
