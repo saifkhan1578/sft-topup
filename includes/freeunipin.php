@@ -292,6 +292,30 @@ function freeunipin_public_fetch(string $url): string {
     $body = curl_exec($ch); $http = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE); curl_close($ch);
     return ($http >= 200 && $http < 300 && is_string($body)) ? $body : '';
 }
+
+// Parallel fetch of many public catalog pages (sequential 25s timeouts made one
+// sync run for many minutes and hold the cron lock). Returns [url=>html].
+function freeunipin_public_fetch_multi(array $urls): array {
+    $out = [];
+    if (!function_exists('curl_multi_init')) { foreach ($urls as $u) $out[$u] = freeunipin_public_fetch($u); return $out; }
+    $mh = curl_multi_init(); $handles = [];
+    foreach ($urls as $u) {
+        if (!preg_match('#^https://freeunipin\.com/#i', $u)) { $out[$u]=''; continue; }
+        $ch = curl_init($u);
+        curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER=>true, CURLOPT_FOLLOWLOCATION=>true, CURLOPT_MAXREDIRS=>3,
+            CURLOPT_CONNECTTIMEOUT=>8, CURLOPT_TIMEOUT=>20, CURLOPT_SSL_VERIFYPEER=>true, CURLOPT_SSL_VERIFYHOST=>2,
+            CURLOPT_USERAGENT=>'SFT-Topup-FreeUnipin-Sync/1.0', CURLOPT_HTTPHEADER=>['Accept: text/html,application/xhtml+xml']]);
+        curl_multi_add_handle($mh, $ch); $handles[$u] = $ch;
+    }
+    do { $st = curl_multi_exec($mh, $active); if ($active) curl_multi_select($mh, 1.0); } while ($active && $st === CURLM_OK);
+    foreach ($handles as $u => $ch) {
+        $body = curl_multi_getcontent($ch); $http = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
+        $out[$u] = ($http >= 200 && $http < 300 && is_string($body)) ? $body : '';
+        curl_multi_remove_handle($mh, $ch); curl_close($ch);
+    }
+    curl_multi_close($mh);
+    return $out;
+}
 function freeunipin_original_image_url(string $src): string {
     $src = html_entity_decode(trim($src), ENT_QUOTES | ENT_HTML5, 'UTF-8');
     if (strpos($src, '//') === 0) $src = 'https:' . $src;
@@ -438,8 +462,9 @@ function freeunipin_sync_live_catalog(): array {
     if (!$cat_id) { $pdo->prepare('INSERT INTO categories (name, sort_order, status) VALUES (?,50,1)')->execute(['Free Unipin']); $cat_id=(int)$pdo->lastInsertId(); }
     $__r=provider_pricing_rule('freeunipin'); $rate=$__r['rate']; $mode=$__r['mode']; $markup=$__r['value']; $gw=$__r['gateway']; $other=$__r['other'];
     $result=['games'=>0,'packages_added'=>0,'packages_updated'=>0,'unknown'=>0,'pages'=>count($links)]; $sort=0;
+    $pages_html = freeunipin_public_fetch_multi(array_map(fn($l)=>(string)$l['url'], array_values($links)));
     foreach ($links as $link) {
-        $html=freeunipin_public_fetch($link['url']); if ($html==='') continue;
+        $html=$pages_html[$link['url']] ?? ''; if ($html==='') continue;
         $meta=freeunipin_live_page_meta($html,(string)$link['name'],(string)$link['image']); $name=trim((string)$meta['name']); if ($name==='') continue;
         $code=freeunipin_live_slug_code($link['url']); $image=(string)$meta['image'];
         $find=$pdo->prepare("SELECT * FROM services WHERE provider_name='freeunipin' AND provider_game_code=? LIMIT 1"); $find->execute([$code]); $service=$find->fetch();
