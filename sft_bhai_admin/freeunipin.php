@@ -68,6 +68,21 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         redirect('freeunipin.php');
     }
 
+    if ($action === 'save_credentials') {
+        try {
+            $key = trim((string)($_POST['api_key'] ?? ''));
+            $uid = trim((string)($_POST['user_id'] ?? ''));
+            $stmt = db()->prepare("INSERT INTO settings (setting_key, value) VALUES (?, ?) ON DUPLICATE KEY UPDATE value = VALUES(value)");
+            if ($key !== '') {
+                if (strpos($key, 'rsk_') !== 0) throw new RuntimeException('API key must start with rsk_ — copy the full key from freeunipin.com.');
+                $stmt->execute(['freeunipin_api_key', $key]);
+            }
+            $stmt->execute(['freeunipin_user_id', $uid]);
+            flash_set('success', 'Free Unipin API key saved. Now press "Check Free Unipin wallet" to test it.');
+        } catch (Throwable $e) { flash_set('error', 'Save failed: ' . $e->getMessage()); }
+        redirect('freeunipin.php');
+    }
+
     if ($action === 'balance') {
         $balance = freeunipin_balance();
     }
@@ -120,9 +135,16 @@ require 'includes/admin_header.php';
         </div>
         <span class="text-xs font-bold px-3 py-1.5 rounded-full <?= freeunipin_configured() ? 'bg-emerald-50 text-emerald-700' : 'bg-rose-50 text-rose-700' ?>"><?= freeunipin_configured() ? 'API key set' : 'API key missing' ?></span>
     </div>
-    <?php if (!freeunipin_configured()): ?>
-    <div class="mt-4 p-3 rounded-xl text-sm bg-amber-50 text-amber-800">Open <b>config.secrets.php</b> on your hosting and replace <b>PASTE_YOUR_FREEUNIPIN_RSK_KEY_HERE</b> with your Free Unipin API key (starts with <b>rsk_</b>).</div>
-    <?php else: ?>
+    <?php $fu_key = freeunipin_api_key(); $fu_masked = $fu_key !== '' ? substr($fu_key, 0, 7) . '••••••••' . substr($fu_key, -4) : ''; ?>
+    <form method="POST" class="mt-4 grid gap-2">
+        <input type="hidden" name="csrf_token" value="<?= csrf_token() ?>"><input type="hidden" name="form_action" value="save_credentials">
+        <label class="text-xs font-bold text-slate-600">Free Unipin API key <?= $fu_masked ? '(saved: ' . e($fu_masked) . ' — paste a new one only to replace)' : '' ?></label>
+        <input name="api_key" type="password" autocomplete="off" placeholder="Paste API key here (starts with rsk_)" class="border border-slate-200 rounded-xl px-3 py-3 text-sm w-full">
+        <label class="text-xs font-bold text-slate-600">Free Unipin User ID</label>
+        <input name="user_id" value="<?= e(freeunipin_user_id()) ?>" placeholder="User ID from freeunipin.com account" class="border border-slate-200 rounded-xl px-3 py-3 text-sm w-full">
+        <button class="btn-glow text-[#ffffff] px-5 py-3 rounded-xl text-sm font-bold" type="submit"><i class="fas fa-key mr-1"></i> Save API key</button>
+    </form>
+    <?php if (freeunipin_configured()): ?>
     <form method="POST" class="mt-4 flex flex-wrap items-center gap-3">
         <input type="hidden" name="csrf_token" value="<?= csrf_token() ?>"><input type="hidden" name="form_action" value="balance">
         <button class="border border-slate-300 text-slate-700 px-4 py-2 rounded-xl text-sm font-bold" type="submit"><i class="fas fa-wallet mr-1"></i> Check Free Unipin wallet</button>

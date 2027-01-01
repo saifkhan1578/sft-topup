@@ -17,15 +17,26 @@ defined('FREEUNIPIN_BASE_URL') || define('FREEUNIPIN_BASE_URL', 'https://freeuni
 
 freeunipin_ensure_live_columns();
 
+function freeunipin_api_key(): string {
+    $env = trim((string)FREEUNIPIN_API_KEY);
+    if ($env !== '' && strpos($env, 'PASTE_') !== 0) return $env;
+    try { return trim(get_setting('freeunipin_api_key', '')); } catch (Throwable $e) { return ''; }
+}
+function freeunipin_user_id(): string {
+    $env = trim((string)(getenv('FREEUNIPIN_USER_ID') ?: ''));
+    if ($env !== '') return $env;
+    try { return trim(get_setting('freeunipin_user_id', '')); } catch (Throwable $e) { return ''; }
+}
 function freeunipin_configured(): bool {
-    return FREEUNIPIN_API_KEY !== '' && strpos(FREEUNIPIN_API_KEY, 'PASTE_') !== 0;
+    $k = freeunipin_api_key();
+    return $k !== '' && strpos($k, 'PASTE_') !== 0;
 }
 
 // Free Unipin does not sign its callbacks, so the callback URL carries a secret token that is
 // derived from the API key (nobody can guess it) and the callback is re-verified through the
 // status API anyway.
 function freeunipin_webhook_token(): string {
-    return substr(hash_hmac('sha256', 'freeunipin-webhook', FREEUNIPIN_API_KEY), 0, 24);
+    return substr(hash_hmac('sha256', 'freeunipin-webhook', freeunipin_api_key()), 0, 24);
 }
 
 function freeunipin_webhook_url(): string {
@@ -36,7 +47,7 @@ function freeunipin_request(string $method, string $path, ?array $payload = null
     if (!freeunipin_configured()) return ['success' => false, 'http_code' => 0, 'message' => 'Free Unipin API key is not configured'];
     $url = rtrim(FREEUNIPIN_BASE_URL, '/') . '/' . ltrim($path, '/');
     if ($query) $url .= '?' . http_build_query($query);
-    $headers = ['Accept: application/json', 'Authorization: Bearer ' . FREEUNIPIN_API_KEY];
+    $headers = ['Accept: application/json', 'Authorization: Bearer ' . freeunipin_api_key()];
     $opts = [
         CURLOPT_RETURNTRANSFER => true,
         CURLOPT_CUSTOMREQUEST  => strtoupper($method),
@@ -150,6 +161,7 @@ function freeunipin_submit_order(int $order_id): array {
         'order_id'        => (string)$order['order_no'],
         'url'             => freeunipin_webhook_url(),
     ];
+    if (freeunipin_user_id() !== '') $payload['user_id'] = freeunipin_user_id();
     $response = freeunipin_request('POST', '/api/resaleorder', $payload);
 
     // Timeout / garbage / server error: the order MAY have been placed. Ask the status API before
