@@ -33,9 +33,10 @@ session_set_cookie_params([
     'samesite' => 'Lax',
 ]);
 date_default_timezone_set('Asia/Dhaka');
-if (session_status() !== PHP_SESSION_ACTIVE) {
-    session_start();
-}
+// Session is started further down, after db() exists: sessions live in the
+// database (see SftDbSessionHandler), not in container files that Render
+// wipes on every deploy/restart/sleep-wake -- that wipe was logging
+// everyone (user + admin) out again and again.
 
 // Authentication-sensitive pages must not be served from a stale browser/PWA
 // cache after login or logout. Static assets remain cacheable by the worker.
@@ -162,6 +163,73 @@ function db(): PDO {
     return $pdo;
 }
 
+
+// ==================== DB-BACKED SESSIONS ====================
+// Render's filesystem is ephemeral: file sessions vanished on every deploy,
+// restart and sleep-wake, so users/admin were logged out repeatedly and
+// CSRF tokens died mid-form ("website problem"). Sessions now live in TiDB.
+class SftDbSessionHandler implements SessionHandlerInterface {
+    private ?string $lock = null;
+    private function ensure(): void {
+        static $done = false; if ($done) return; $done = true;
+        $flag = rtrim(sys_get_temp_dir(), '/\\') . '/sft_sessions_ready_' . md5(__DIR__) . '.flag';
+        if (is_file($flag)) return;
+        db()->exec("CREATE TABLE IF NOT EXISTS php_sessions (
+            id VARCHAR(128) NOT NULL PRIMARY KEY,
+            data MEDIUMTEXT NOT NULL,
+            expires_at INT NOT NULL,
+            KEY idx_sess_exp (expires_at)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+        foreach ([
+            "ALTER TABLE admins ADD COLUMN remember_token_hash VARCHAR(64) NULL",
+            "ALTER TABLE admins ADD COLUMN remember_expires_at DATETIME NULL",
+        ] as $sql) { try { db()->exec($sql); } catch (Throwable $e) {} }
+        @file_put_contents($flag, '1');
+    }
+    public function open(string $path, string $name): bool { try { $this->ensure(); } catch (Throwable $e) {} return true; }
+    public function close(): bool {
+        if ($this->lock !== null) { try { db()->prepare('SELECT RELEASE_LOCK(?)')->execute([$this->lock]); } catch (Throwable $e) {} $this->lock = null; }
+        return true;
+    }
+    public function read(string $id): string|false {
+        try {
+            $this->lock = 'sft_sess_' . md5($id);
+            try { db()->prepare('SELECT GET_LOCK(?,5)')->execute([$this->lock]); } catch (Throwable $e) {}
+            $st = db()->prepare('SELECT data FROM php_sessions WHERE id=? AND expires_at>?');
+            $st->execute([$id, time()]);
+            $d = $st->fetchColumn();
+            return $d === false ? '' : (string)$d;
+        } catch (Throwable $e) { return ''; }
+    }
+    public function write(string $id, string $data): bool {
+        try {
+            db()->prepare('INSERT INTO php_sessions (id,data,expires_at) VALUES (?,?,?) ON DUPLICATE KEY UPDATE data=VALUES(data), expires_at=VALUES(expires_at)')
+                ->execute([$id, $data, time() + SESSION_LIFETIME_SECONDS]);
+            return true;
+        } catch (Throwable $e) { return false; }
+    }
+    public function destroy(string $id): bool {
+        try { db()->prepare('DELETE FROM php_sessions WHERE id=?')->execute([$id]); } catch (Throwable $e) {}
+        return true;
+    }
+    public function gc(int $max_lifetime): int|false {
+        try { $st = db()->prepare('DELETE FROM php_sessions WHERE expires_at<=?'); $st->execute([time()]); return $st->rowCount(); }
+        catch (Throwable $e) { return 0; }
+    }
+}
+if (session_status() !== PHP_SESSION_ACTIVE) {
+    try { session_set_save_handler(new SftDbSessionHandler(), true); } catch (Throwable $e) {}
+    session_start();
+    // Sliding renewal: keep the 30-day cookie fresh on real page loads so an
+    // active user/admin is never logged out by cookie age either.
+    if (!headers_sent() && (($_SERVER['HTTP_SEC_FETCH_DEST'] ?? 'document') === 'document') && PHP_SAPI !== 'cli') {
+        setcookie(session_name(), session_id(), [
+            'expires' => time() + SESSION_LIFETIME_SECONDS, 'path' => '/',
+            'secure' => sft_request_is_https(), 'httponly' => true, 'samesite' => 'Lax',
+        ]);
+    }
+}
+
 // ==================== PERSISTENT LOGIN ====================
 function remember_user_login(int $user_id): void {
     if ($user_id <= 0) return;
@@ -214,6 +282,51 @@ function restore_remembered_user(): void {
 }
 
 restore_remembered_user();
+
+// Admin remember token (30 days, DB-backed): even if a session row is lost,
+// Saif's admin login restores itself instead of asking Google again.
+define('ADMIN_REMEMBER_COOKIE_NAME', 'sft_admin_remember');
+function remember_admin_login(int $admin_id, string $username): void {
+    if ($admin_id <= 0) return;
+    try {
+        $raw = bin2hex(random_bytes(32));
+        db()->prepare('UPDATE admins SET remember_token_hash=?, remember_expires_at=? WHERE id=?')
+            ->execute([hash('sha256', $raw), date('Y-m-d H:i:s', time() + REMEMBER_LIFETIME_SECONDS), $admin_id]);
+        setcookie(ADMIN_REMEMBER_COOKIE_NAME, $raw, [
+            'expires' => time() + REMEMBER_LIFETIME_SECONDS, 'path' => '/',
+            'secure' => sft_request_is_https(), 'httponly' => true, 'samesite' => 'Lax',
+        ]);
+    } catch (Throwable $e) {}
+}
+function forget_remembered_admin(): void {
+    $raw = (string)($_COOKIE[ADMIN_REMEMBER_COOKIE_NAME] ?? '');
+    if (preg_match('/^[a-f0-9]{64}$/', $raw)) {
+        try { db()->prepare('UPDATE admins SET remember_token_hash=NULL, remember_expires_at=NULL WHERE remember_token_hash=?')->execute([hash('sha256', $raw)]); } catch (Throwable $e) {}
+    }
+    setcookie(ADMIN_REMEMBER_COOKIE_NAME, '', [
+        'expires' => time() - 3600, 'path' => '/',
+        'secure' => sft_request_is_https(), 'httponly' => true, 'samesite' => 'Lax',
+    ]);
+}
+function restore_remembered_admin(): void {
+    if (!empty($_SESSION['admin_id'])) return;
+    $raw = (string)($_COOKIE[ADMIN_REMEMBER_COOKIE_NAME] ?? '');
+    if (!preg_match('/^[a-f0-9]{64}$/', $raw)) return;
+    try {
+        $st = db()->prepare('SELECT id, username FROM admins WHERE remember_token_hash=? AND remember_expires_at IS NOT NULL AND remember_expires_at > NOW() LIMIT 1');
+        $st->execute([hash('sha256', $raw)]);
+        $admin = $st->fetch();
+    } catch (Throwable $e) { return; }
+    if (!$admin) {
+        if (($_SERVER['HTTP_SEC_FETCH_DEST'] ?? 'document') === 'document') forget_remembered_admin();
+        return;
+    }
+    session_regenerate_id(true);
+    $_SESSION['admin_id'] = (int)$admin['id'];
+    $_SESSION['admin_username'] = (string)$admin['username'];
+    $_SESSION['admin_last_seen'] = time();
+}
+restore_remembered_admin();
 
 // ==================== HELPER FUNCTIONS ====================
 
@@ -1037,11 +1150,8 @@ function require_admin(): void {
     if (empty($_SESSION['admin_id'])) {
         admin_redirect('login.php');
     }
-    // Auto sign-out after 2 hours without activity.
-    if (!empty($_SESSION['admin_last_seen']) && (time() - (int)$_SESSION['admin_last_seen']) > 7200) {
-        unset($_SESSION['admin_id'], $_SESSION['admin_username'], $_SESSION['admin_last_seen']);
-        admin_redirect('login.php');
-    }
+    // No short idle logout: DB session + 30-day remember token keep the
+    // owner signed in across deploys/restarts (explicit Logout still works).
     $_SESSION['admin_last_seen'] = time();
 }
 

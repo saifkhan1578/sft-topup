@@ -25,5 +25,6 @@ if (!$token_ok) {
     exit;
 }
 
-unset($_SESSION['admin_id'], $_SESSION['admin_username']);
+forget_remembered_admin();
+unset($_SESSION['admin_id'], $_SESSION['admin_username'], $_SESSION['admin_last_seen']);
 admin_redirect('login.php');

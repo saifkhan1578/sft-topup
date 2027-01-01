@@ -171,6 +171,7 @@ if (!empty($input['admin'])) {
         $_SESSION['admin_id'] = (int)$admin['id'];
         $_SESSION['admin_last_seen'] = time();
         $_SESSION['admin_username'] = (string)$admin['username'];
+        remember_admin_login((int)$admin['id'], (string)$admin['username']);
         fb_json(['success' => true, 'message' => 'Admin logged in', 'redirect' => '/' . ADMIN_DIR . '/index.php']);
     } catch (Throwable $e) {
         error_log('firebase admin login failed: ' . $e->getMessage());
@@ -217,6 +218,7 @@ try {
         session_regenerate_id(true);
         $_SESSION['user_id'] = (int)$user['id'];
         $_SESSION['show_login_welcome'] = true;
+        remember_user_login((int)$user['id']);
         unset($_SESSION['reg_credentials'], $_SESSION['reg_user_id']);
         if (empty($user['name']) && $name !== 'Google User') {
             db()->prepare("UPDATE users SET name = ? WHERE id = ?")->execute([$name, $user['id']]);
@@ -246,6 +248,7 @@ try {
     session_regenerate_id(true);
     $_SESSION['user_id'] = $new_user_id;
     $_SESSION['show_login_welcome'] = true;
+    remember_user_login($new_user_id);
     unset($_SESSION['reg_credentials'], $_SESSION['reg_user_id']);
     try {
         ensure_user_referral_code($new_user_id);

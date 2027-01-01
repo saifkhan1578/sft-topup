@@ -39,6 +39,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $_SESSION['admin_id'] = $admin['id'];
             $_SESSION['admin_last_seen'] = time();
             $_SESSION['admin_username'] = $admin['username'];
+            remember_admin_login((int)$admin['id'], (string)$admin['username']);
             db()->prepare("DELETE FROM login_attempts WHERE ip_address = ?")->execute([$ip]);
             admin_redirect('index.php');
         } else {
