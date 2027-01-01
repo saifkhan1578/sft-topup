@@ -383,6 +383,48 @@ function freeunipin_live_stock_label(?int $stock, string $status = ''): string {
     if ($stock >= 1000) return rtrim(rtrim(number_format($stock / 1000, 1), '0'), '.') . 'k pcs available';
     return number_format($stock) . ' pcs available';
 }
+// Tag_lines straight from the Reseller API (GET /api/resaleorder/packages). The public website
+// hides tag_line for some games (e.g. Mobile Legends: every package tag_line is null there),
+// which left those products "Unavailable — API mapping needed". The API always carries the
+// tag_line, so sync resolves missing tags from here first.
+// Returns ['by_id'=>[package_id=>tag], 'by_product'=>["product|name"=>tag], 'by_name_price'=>["name|price"=>tag]]
+// (only unambiguous entries are kept in the name maps).
+function freeunipin_api_tag_map(): array {
+    $by_id = []; $by_product = []; $by_name_price = []; $dup_product = []; $dup_np = []; $cost_by_tag = [];
+    if (!freeunipin_configured()) return ['by_id'=>$by_id, 'by_product'=>$by_product, 'by_name_price'=>$by_name_price, 'cost_by_tag'=>$cost_by_tag];
+    for ($page = 1; $page <= 10; $page++) {
+        $res = freeunipin_request('GET', '/api/resaleorder/packages', null, ['page'=>$page, 'limit'=>500]);
+        $pkgs = (array)($res['packages'] ?? []);
+        if (!$pkgs) break;
+        foreach ($pkgs as $p) {
+            if (!is_array($p)) continue;
+            $tag = trim((string)($p['tag_line'] ?? ''));
+            if ($tag === '' || strtolower($tag) === 'null') continue;
+            $pid = trim((string)($p['package_id'] ?? ''));
+            if ($pid !== '') $by_id[$pid] = $tag;
+            $cost_by_tag[$tag] = ['price'=>(float)($p['price'] ?? 0), 'base_price'=>(float)($p['base_price'] ?? 0)];
+            $name = strtolower(trim((string)($p['name'] ?? '')));
+            $product = strtolower(trim((string)($p['product_name'] ?? '')));
+            if ($name !== '' && $product !== '') {
+                $k = $product . '|' . $name;
+                if (isset($by_product[$k]) && $by_product[$k] !== $tag) $dup_product[$k] = true; else $by_product[$k] = $tag;
+            }
+            if ($name !== '') {
+                foreach (['price', 'base_price'] as $field) {
+                    if (!isset($p[$field]) || (float)$p[$field] <= 0) continue;
+                    $k = $name . '|' . number_format((float)$p[$field], 2, '.', '');
+                    if (isset($by_name_price[$k]) && $by_name_price[$k] !== $tag) $dup_np[$k] = true; else $by_name_price[$k] = $tag;
+                }
+            }
+        }
+        $total = (int)($res['total'] ?? 0);
+        if ($total > 0 && $page * 500 >= $total) break;
+        if (count($pkgs) < 500) break;
+    }
+    foreach (array_keys($dup_product) as $k) unset($by_product[$k]);
+    foreach (array_keys($dup_np) as $k) unset($by_name_price[$k]);
+    return ['by_id'=>$by_id, 'by_product'=>$by_product, 'by_name_price'=>$by_name_price, 'cost_by_tag'=>$cost_by_tag];
+}
 function freeunipin_sync_live_catalog(): array {
     freeunipin_ensure_live_columns();
     $category = freeunipin_public_fetch('https://freeunipin.com/category/1');
@@ -390,6 +432,7 @@ function freeunipin_sync_live_catalog(): array {
     $links = freeunipin_live_page_links($category);
     if (!$links) throw new RuntimeException('No public Free Unipin top-up pages were found.');
     $tag_map = freeunipin_live_tag_map();
+    $api_tags = freeunipin_api_tag_map();
     $source_codes = ['18'=>'fu_uid_bd','90'=>'fu_unipin_bd','91'=>'fu_imo','71'=>'fu_ff_bd','81'=>'fu_ff_bd','92'=>'fu_uid_tw','97'=>'fu_bigo','96'=>'fu_roblox_us','95'=>'fu_ff_sgmy','79'=>'fu_shell_sg','77'=>'fu_ff_like','74'=>'fu_pubg_uc','73'=>'fu_ff_id'];
     $pdo = db(); $cat = $pdo->prepare('SELECT id FROM categories WHERE name=? LIMIT 1'); $cat->execute(['Free Unipin']); $cat_id = (int)$cat->fetchColumn();
     if (!$cat_id) { $pdo->prepare('INSERT INTO categories (name, sort_order, status) VALUES (?,50,1)')->execute(['Free Unipin']); $cat_id=(int)$pdo->lastInsertId(); }
@@ -409,6 +452,13 @@ function freeunipin_sync_live_catalog(): array {
             $tag=trim((string)($item['tag_line'] ?? '')); if ($tag==='' || strtolower($tag)==='null') $tag='';
             $page_id = ''; if (preg_match('#/topup/([0-9]+)#', $link['url'], $pm)) $page_id=(string)$pm[1];
             if ($tag==='') {
+                // Reseller API first: exact package id, then product+name, then name+price.
+                $tag = $api_tags['by_id'][$source_id]
+                    ?? $api_tags['by_product'][strtolower($name) . '|' . strtolower($pname)]
+                    ?? $api_tags['by_name_price'][strtolower($pname) . '|' . number_format($usd, 2, '.', '')]
+                    ?? '';
+            }
+            if ($tag==='') {
                 $choices=$tag_map[strtolower($pname)] ?? [];
                 $source_code=freeunipin_group_by_alias($name) ?: ($source_codes[$page_id] ?? '');
                 if ($source_code !== '') {
@@ -422,6 +472,13 @@ function freeunipin_sync_live_catalog(): array {
                 if ($tag==='' && count($choices)===1) $tag=(string)$choices[0]['tag'];
                 // Free Unipin told us: packages that show no tag_line on the website are ordered with the Unipin (BD) tag_line of the same price.
                 if ($tag==='') $tag=freeunipin_unipin_tag_by_price($usd); // support confirmed: packages without a tag_line are ordered with the Unipin (BD) tag_line of the same price
+            }
+            // Website sale_price is capped/wrong for some new games (Yalla 300/500 priced as 100,
+            // Xbox 25/50/100 all the same). If our real API cost is above the website price, price
+            // from the API base price instead so a mapped package can never sell at a loss.
+            if ($tag !== '' && isset($api_tags['cost_by_tag'][$tag])) {
+                $api_cost = $api_tags['cost_by_tag'][$tag];
+                if ($api_cost['price'] > $usd && $api_cost['base_price'] > $usd) $usd = $api_cost['base_price'];
             }
             $provider_pack=$tag!=='' ? $tag : 'live:' . $source_id; $stock_status=($tag===''?'unavailable_tag_line':(($stock!==null && $stock<=0)?'out_of_stock':'available')); if ($tag==='') $result['unknown']++;
             $old_stock = null;
