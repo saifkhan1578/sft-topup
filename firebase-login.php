@@ -131,7 +131,7 @@ if ($verified !== 1) {
 }
 
 // 4. Claims
-$projectId = 'topup-9e72b';
+$projectId = 'sft-topup';
 $now = time();
 if (!isset($payload['exp']) || (int)$payload['exp'] < $now) {
     fb_json(['success' => false, 'message' => 'Token has expired']);

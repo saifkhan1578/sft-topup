@@ -8,14 +8,12 @@
 <script>
 (() => {
     const firebaseConfig = {
-        apiKey: "AIzaSyAt7wuWTZtgjV2zYi5jO44Lws9Yas4-pjg",
-        authDomain: "topup-9e72b.firebaseapp.com",
-        databaseURL: "https://topup-9e72b-default-rtdb.firebaseio.com",
-        projectId: "topup-9e72b",
-        storageBucket: "topup-9e72b.firebasestorage.app",
-        messagingSenderId: "140158584789",
-        appId: "1:140158584789:web:dc8001337371ad09d0df5c",
-        measurementId: "G-RMS5S7EL26"
+        apiKey: "AIzaSyByOoMH73RwyxtcY2JuvRph4Q4cCUylJR8",
+        authDomain: "sft-topup.firebaseapp.com",
+        projectId: "sft-topup",
+        storageBucket: "sft-topup.firebasestorage.app",
+        messagingSenderId: "276816253408",
+        appId: "1:276816253408:web:6b9d11857429ea2efa9b85"
     };
     const BUTTON_IDS = ['google-login-btn', 'google-register-btn', 'google-admin-btn'];
     const redirectParam = new URLSearchParams(location.search).get('redirect') || '';
