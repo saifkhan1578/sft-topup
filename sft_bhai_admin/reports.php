@@ -15,7 +15,7 @@ $totals = $stmt->fetch();
 $stmt = db()->prepare("SELECT COUNT(*) FROM orders WHERE created_at BETWEEN ? AND ? AND status='refunded'");
 $stmt->execute([$from_dt, $to_dt]);
 $refund_count = (int)$stmt->fetchColumn();
-$stmt = db()->prepare("SELECT p.name, s.name service_name, COUNT(o.id) orders_count, COALESCE(SUM(o.amount),0) sales, COALESCE(SUM(o.total_cost_bdt),0) costs, COALESCE(SUM(o.gross_profit),0) profit FROM orders o JOIN products p ON p.id=o.product_id JOIN services s ON s.id=o.service_id WHERE o.created_at BETWEEN ? AND ? AND o.payment_status='paid' GROUP BY o.product_id ORDER BY profit DESC LIMIT 100");
+$stmt = db()->prepare("SELECT p.name, s.name service_name, COUNT(o.id) orders_count, COALESCE(SUM(o.amount),0) sales, COALESCE(SUM(o.total_cost_bdt),0) costs, COALESCE(SUM(o.gross_profit),0) profit FROM orders o JOIN products p ON p.id=o.product_id JOIN services s ON s.id=o.service_id WHERE o.created_at BETWEEN ? AND ? AND o.payment_status='paid' GROUP BY o.product_id, p.name, s.name ORDER BY profit DESC LIMIT 100");
 $stmt->execute([$from_dt, $to_dt]);
 $by_product = $stmt->fetchAll();
 

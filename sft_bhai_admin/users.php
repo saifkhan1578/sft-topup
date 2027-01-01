@@ -215,7 +215,7 @@ require 'includes/admin_header.php';
             <div class="min-w-0">
                 <p class="font-semibold text-slate-800 truncate"><?= e($u['name']) ?></p>
                 <p class="text-xs text-slate-400 truncate"><?= e($u['email']) ?> &middot; <?= e($u['phone'] ?? 'N/A') ?></p>
-                <p class="text-xs text-slate-400">PIN: <?= e($u['support_pin']) ?> &middot; Joined: <?= date('d M Y', strtotime($u['created_at'])) ?></p>
+                <p class="text-xs text-slate-400">PIN: •••• &middot; Joined: <?= date('d M Y', strtotime($u['created_at'])) ?></p>
             </div>
             <div class="text-right flex-shrink-0">
                 <p class="text-lg font-display font-bold text-gold-600">৳<?= number_format($u['balance'], 2) ?></p>
