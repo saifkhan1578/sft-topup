@@ -258,7 +258,7 @@ function uid_call_provider(array $p, string $uid, string $server = ''): array {
         }
         if ($code === 429 || $code === 401 || $code === 403) { $last_message = 'API limit reached, trying next key'; continue; }
         if ($code === 400 || $code === 402 || $code === 404) return ['success' => false, 'message' => 'Invalid UID', 'final' => true];
-        $last_message = 'Provider unavailable (HTTP ' . $code . ')';
+        $last_message = $code === 0 ? 'Name check is taking long — please tap Check again in a moment' : 'Provider unavailable (HTTP ' . $code . ')';
     }
     return ['success' => false, 'message' => $last_message];
 }
