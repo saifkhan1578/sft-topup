@@ -13,6 +13,7 @@ declare(strict_types=1);
 function growth_schema_ready(): void {
     static $ready = false;
     if ($ready) return;
+    if (is_file(rtrim(sys_get_temp_dir(), '/\\') . '/sft_schema_ready_' . md5(dirname(__DIR__)) . '.flag')) return;
     $pdo = db();
 
     $pdo->exec("CREATE TABLE IF NOT EXISTS coupons (

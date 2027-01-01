@@ -14,6 +14,7 @@
 function features_schema_ready(): void {
     static $done = false;
     if ($done) return;
+    if (is_file(rtrim(sys_get_temp_dir(), '/\\') . '/sft_schema_ready_' . md5(dirname(__DIR__)) . '.flag')) return;
     $done = true;
     try {
         $pdo = db();

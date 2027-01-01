@@ -623,10 +623,17 @@ function get_completed_order_totals(int $user_id): array {
 }
 
 function get_setting(string $key, string $default = ''): string {
-    $stmt = db()->prepare("SELECT value FROM settings WHERE setting_key = ?");
-    $stmt->execute([$key]);
-    $val = $stmt->fetchColumn();
-    return $val !== false ? $val : $default;
+    // Load all settings once per request instead of one TiDB round-trip per call.
+    static $cache = null;
+    if ($cache === null) {
+        $cache = [];
+        try {
+            foreach (db()->query("SELECT setting_key, value FROM settings") as $row) {
+                $cache[(string)$row['setting_key']] = (string)$row['value'];
+            }
+        } catch (Throwable $e) { $cache = []; }
+    }
+    return $cache[$key] ?? $default;
 }
 
 function flash_set(string $type, string $message): void {
@@ -1956,13 +1963,19 @@ function render_tutorial_video_embed(string $url): string {
     return tutorial_embed_html($url);
 }
 
-user_account_schema_ready();
-stock_notify_schema_ready();
-payment_security_schema_ready();
+// Schema DDL runs once per container (flag in temp dir), not on every
+// request: dozens of ALTER/CREATE round-trips to TiDB made pages ~2s slower.
+$sft_schema_flag = rtrim(sys_get_temp_dir(), '/\\') . '/sft_schema_ready_' . md5(__DIR__) . '.flag';
+$sft_schema_done = is_file($sft_schema_flag);
+if (!$sft_schema_done) {
+    user_account_schema_ready();
+    stock_notify_schema_ready();
+    payment_security_schema_ready();
+}
 
 // ==================== GROWTH FEATURES (referral / coupon / wishlist / badges / spin) ====================
 require_once __DIR__ . '/includes/growth.php';
-growth_schema_ready();
+if (!$sft_schema_done) growth_schema_ready();
 capture_referral_cookie();
 
 // ==================== PWA ICON / MUSIC LIBRARY / VIDEO HELPERS ====================
@@ -1976,7 +1989,7 @@ require_once __DIR__ . '/includes/usdt.php';
 require_once __DIR__ . '/includes/webpush.php';
 require_once __DIR__ . '/includes/pay-logos.php';
 require_once __DIR__ . '/includes/pay-help.php';
-try { usdt_schema_ready(); } catch (Throwable $e) { error_log('usdt schema: ' . $e->getMessage()); }
+try { if (!$sft_schema_done) usdt_schema_ready(); if (!$sft_schema_done) @file_put_contents($sft_schema_flag, (string)time()); } catch (Throwable $e) { error_log('usdt schema: ' . $e->getMessage()); }
 
 // ==================== WEBSITE MAINTENANCE MODE ====================
 function maintenance_mode_enabled(): bool {

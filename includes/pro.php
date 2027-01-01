@@ -55,6 +55,7 @@ function pro_relax_legacy_columns(PDO $pdo, string $table, array $known): void {
 function pro_schema_ready(): void {
     static $ready = false;
     if ($ready) return;
+    if (is_file(rtrim(sys_get_temp_dir(), '/\\') . '/sft_schema_ready_' . md5(dirname(__DIR__)) . '.flag')) return;
     $pdo = db();
 
     // ---- 9. Saved player IDs (reorder + quick-pick) ----

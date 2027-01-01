@@ -30,6 +30,7 @@ defined('SQUAD_MAX_CONTRIBUTION')  || define('SQUAD_MAX_CONTRIBUTION', 50000);
 function social_schema_ready(): void {
     static $ready = false;
     if ($ready) return;
+    if (is_file(rtrim(sys_get_temp_dir(), '/\\') . '/sft_schema_ready_' . md5(dirname(__DIR__)) . '.flag')) return;
     // Table/column creation only needs to happen once; remember that in settings
     // so normal page loads don't pay for it (matters on free shared hosting).
     try { if (get_setting('social_schema_v', '') === '5') { $ready = true; return; } } catch (Throwable $e) {}

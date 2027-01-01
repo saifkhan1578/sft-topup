@@ -52,69 +52,45 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 }
 $site_name_adm = get_setting('site_name', 'SFT TOPUP');
+require '../includes/auth-rgb.php';
 ?>
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Admin Login — <?= e($site_name_adm) ?></title>
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-    <script src="https://cdn.tailwindcss.com"></script>
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    <style>
-        * { font-family: 'Inter', sans-serif; }
-        .font-display { font-family: 'Outfit', sans-serif; }
-        body {
-            background:
-                radial-gradient(60% 40% at 15% 0%, rgba(16,185,129,0.22), transparent 60%),
-                radial-gradient(50% 35% at 100% 10%, rgba(245,158,11,0.2), transparent 60%),
-                #05070d;
-            min-height: 100vh;
-        }
-        .glass { background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.09); backdrop-filter: blur(18px); }
-        .grad-brand { background: linear-gradient(135deg,#6ee7b7 0%,#10b981 45%,#047857 100%); }
-        .btn-glow { background: linear-gradient(135deg,#6ee7b7,#10b981 55%,#047857); box-shadow: 0 8px 24px -6px rgba(16,185,129,0.55); color:#ffffff; }
-        .shadow-glow { box-shadow: 0 0 30px -5px rgba(16,185,129,0.5); }
-        input { background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.14); color: #e6e9f5; }
-        input:focus { outline: none; border-color: #10b981; box-shadow: 0 0 0 3px rgba(16,185,129,0.18); }
-        input::placeholder { color: #6b7280; }
-    </style>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Admin Login — <?= e($site_name_adm) ?></title>
+<?php rg_styles(); ?>
+<style>
+    body { margin:0; }
+    .rg { display:flex; align-items:center; justify-content:center; min-height:100svh; }
+    .rg-inner { width:min(100%,440px); padding:38px 26px !important; text-align:center; }
+    .rg1-logo { width:64px; height:64px; margin:0 auto 16px; border-radius:20px; display:grid; place-items:center;
+        color:#fff; font-size:26px; font-weight:900; background:linear-gradient(140deg,#20c995,#067457);
+        box-shadow:0 14px 30px -12px rgba(5,112,83,.7); }
+    .rg1-brand { font-size:13px; font-weight:800; letter-spacing:.14em; color:#087d5d; text-transform:uppercase; }
+    .rg h1 { margin:12px 0 8px !important; font-size:27px !important; letter-spacing:-.03em !important; }
+    .rg-sub { margin:0 auto; max-width:none; font-size:13px; line-height:1.55; }
+    .rg-google { min-height:54px; margin:28px 0 14px; border-radius:15px !important; font-size:14.5px !important;
+        box-shadow:0 10px 24px -16px rgba(29,75,67,.55) !important; }
+    .rg1-terms { margin:0; font-size:10.5px; color:#93a3a7; line-height:1.5; }
+    .rg1-error { margin:14px 0 0; padding:10px 12px; border-radius:12px; font-size:12.5px; color:#8a263c; background:#fff1f3; border:1px solid #ffd2da; }
+</style>
 </head>
-<body class="flex items-center justify-center p-4">
-<div class="w-full max-w-sm">
-    <div class="glass rounded-2xl p-8">
-        <div class="text-center mb-6">
-            <div class="w-16 h-16 grad-brand rounded-2xl flex items-center justify-center mx-auto mb-3 shadow-glow">
-                <i class="fas fa-shield-halved text-[#ffffff] text-2xl"></i>
-            </div>
-            <h1 class="text-xl font-display font-bold text-white">Admin Login</h1>
-            <p class="text-sm text-slate-400 mt-1"><?= e($site_name_adm) ?> Control Panel</p>
-        </div>
-
-        <?php if (!empty($error)): ?>
-        <div class="bg-rose-500/15 text-rose-300 p-3 rounded-xl text-sm mb-4 flex items-center gap-2">
-            <i class="fas fa-circle-exclamation"></i> <?= e($error) ?>
-        </div>
-        <?php endif; ?>
-
-        <form method="POST" action="<?= e(admin_url('login.php')) ?>" class="space-y-4">
-            <input type="hidden" name="csrf_token" value="<?= csrf_token() ?>">
-            <div>
-                <label class="block text-slate-300 text-xs font-bold mb-2 uppercase tracking-wide">Username</label>
-                <input type="text" name="username" required class="w-full px-4 py-3 rounded-xl text-sm" placeholder="admin">
-            </div>
-            <div>
-                <label class="block text-slate-300 text-xs font-bold mb-2 uppercase tracking-wide">Password</label>
-                <input type="password" name="password" required class="w-full px-4 py-3 rounded-xl text-sm" placeholder="••••••••">
-            </div>
-            <button type="submit" class="w-full btn-glow text-[#ffffff] font-bold py-3 rounded-xl transition">
-                <i class="fas fa-right-to-bracket mr-1"></i> Login
-            </button>
-        </form>
+<body>
+<main class="rg">
+    <div class="rg-strip" aria-hidden="true"></div>
+    <div class="rg-orbit" aria-hidden="true"><i class="rg-dot-red"></i><i class="rg-dot-green"></i><i class="rg-dot-blue"></i></div>
+    <div class="rg-inner">
+        <div class="rg1-logo" aria-hidden="true">S</div>
+        <div class="rg1-brand"><?= e($site_name_adm) ?></div>
+        <h1>Admin Login</h1>
+        <p class="rg-sub">Control panel, one tap login.<br>Authorized account only.</p>
+        <button type="button" id="google-admin-btn" class="rg-google" data-admin="1" data-endpoint="../firebase-login.php"><?php rg_google_icon(); ?> Continue with Google</button>
+        <?php if (!empty($error)): ?><p class="rg1-error"><?= e($error) ?></p><?php endif; ?>
+        <p class="rg1-terms">Only the owner's Google account can enter.</p>
     </div>
-    <p class="text-center text-xs text-slate-600 mt-4">Authorized personnel only</p>
-</div>
+</main>
+<?php require '../includes/google-auth-client.php'; ?>
 </body>
 </html>

@@ -17,7 +17,7 @@
         appId: "1:140158584789:web:dc8001337371ad09d0df5c",
         measurementId: "G-RMS5S7EL26"
     };
-    const BUTTON_IDS = ['google-login-btn', 'google-register-btn'];
+    const BUTTON_IDS = ['google-login-btn', 'google-register-btn', 'google-admin-btn'];
     const redirectParam = new URLSearchParams(location.search).get('redirect') || '';
 
     // Inline message box under the Google button (no more ugly alert()).
@@ -85,12 +85,14 @@
             for (let attempt = 0; attempt < 2; attempt++) {
                 try {
                     const idToken = await user.getIdToken(attempt > 0);
-                    const res = await fetch('firebase-login.php', {
+                    const endpoint = (buttons[0] && buttons[0].dataset.endpoint) || 'firebase-login.php';
+                    const isAdmin = !!(buttons[0] && buttons[0].dataset.admin);
+                    const res = await fetch(endpoint, {
                         method: 'POST',
                         headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
                         credentials: 'same-origin',
                         cache: 'no-store',
-                        body: JSON.stringify({ idToken, redirect: redirectParam })
+                        body: JSON.stringify({ idToken, redirect: redirectParam, admin: isAdmin })
                     });
                     const raw = await res.text();
                     let data = null;

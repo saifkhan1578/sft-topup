@@ -157,6 +157,27 @@ if (($payload['email_verified'] ?? false) !== true) {
 }
 
 $email = strtolower(trim($payload['email']));
+
+// Admin Google sign-in: only Saif's main Gmail may enter the admin panel.
+if (!empty($input['admin'])) {
+    $allowed = array_filter(array_map(fn($v) => strtolower(trim($v)), explode(',', (string)(getenv('ADMIN_GOOGLE_EMAILS') ?: 'saifkhan1363.com@gmail.com'))));
+    if (!in_array($email, $allowed, true)) {
+        fb_json(['success' => false, 'message' => 'This Google account is not allowed in the admin panel.'], 403);
+    }
+    try {
+        $admin = db()->query("SELECT id, username FROM admins ORDER BY id ASC LIMIT 1")->fetch();
+        if (!$admin) fb_json(['success' => false, 'message' => 'No admin account exists yet.'], 500);
+        session_regenerate_id(true);
+        $_SESSION['admin_id'] = (int)$admin['id'];
+        $_SESSION['admin_last_seen'] = time();
+        $_SESSION['admin_username'] = (string)$admin['username'];
+        fb_json(['success' => true, 'message' => 'Admin logged in', 'redirect' => ADMIN_DIR . '/index.php']);
+    } catch (Throwable $e) {
+        error_log('firebase admin login failed: ' . $e->getMessage());
+        fb_json(['success' => false, 'message' => 'Admin login failed. Please try again.'], 500);
+    }
+}
+
 if (!filter_var($email, FILTER_VALIDATE_EMAIL) || strlen($email) > 190) {
     fb_json(['success' => false, 'message' => 'Invalid email address']);
 }
