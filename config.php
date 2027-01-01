@@ -154,11 +154,12 @@ function db(): PDO {
             [
                 PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
                 PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
-                PDO::ATTR_EMULATE_PREPARES => false
+                PDO::ATTR_EMULATE_PREPARES => false,
+                PDO::ATTR_TIMEOUT => 10
             ] + (getenv('DB_SSL_CA') ? [PDO::MYSQL_ATTR_SSL_CA => getenv('DB_SSL_CA'), PDO::MYSQL_ATTR_SSL_VERIFY_SERVER_CERT => true] : [])
         );
         // Make NOW() the same clock the admin types times in (Bangladesh, UTC+6).
-        try { $pdo->exec("SET time_zone = '+06:00'"); } catch (Throwable $e) {}
+        try { $pdo->exec("SET time_zone = '+06:00', innodb_lock_wait_timeout = 10, max_execution_time = 30000"); } catch (Throwable $e) {}
     }
     return $pdo;
 }
