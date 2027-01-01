@@ -58,7 +58,6 @@ $lock_path = __DIR__ . '/uploads/cron-sync.lock';
 // older than 4 minutes (unlinking breaks the stuck holder's flock).
 if (is_file($lock_path) && time() - (int)@filemtime($lock_path) > 240) @unlink($lock_path);
 $lock = @fopen($lock_path, 'c');
-if ($lock) @touch($lock_path);
 if (!$lock || !@flock($lock, LOCK_EX | LOCK_NB)) {
     http_response_code(409);
     echo "Another catalog sync is already running; this run was skipped safely.\n";
@@ -66,6 +65,7 @@ if (!$lock || !@flock($lock, LOCK_EX | LOCK_NB)) {
     exit;
 }
 
+@touch($lock_path);
 set_time_limit(110);
 
 // Free Unipin live catalog: new products auto-add, price changes auto-update
