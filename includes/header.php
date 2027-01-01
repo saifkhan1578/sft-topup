@@ -895,6 +895,33 @@ $flash = flash_get();
                 el.textContent=symbol+converted.toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2});
             });
             (root||document).querySelectorAll('[data-currency-code]').forEach(function(el){el.textContent=code;});
+            // Site-wide: any remaining plain "৳123.45" text (wallet, orders,
+            // history, refer, squad, flash messages...) follows the selected
+            // currency. Original BDT text is remembered per text node so
+            // switching back restores it exactly. Excluded: elements already
+            // converted (.js-currency-money/.js-currency-text), real BDT
+            // equivalents/rates marked data-no-currency, scripts/styles/inputs.
+            try{
+                const walker=document.createTreeWalker(root||document.body,NodeFilter.SHOW_TEXT,{acceptNode:function(n){
+                    if(!n.nodeValue||n.nodeValue.indexOf('৳')===-1) return NodeFilter.FILTER_REJECT;
+                    let el=n.parentElement;
+                    while(el){ if(el.hasAttribute&&el.hasAttribute('data-no-currency')) return NodeFilter.FILTER_REJECT;
+                        if(el.classList&&(el.classList.contains('js-currency-money')||el.classList.contains('js-currency-text'))) return NodeFilter.FILTER_REJECT;
+                        if(['SCRIPT','STYLE','TEXTAREA','INPUT','SELECT'].includes(el.tagName)) return NodeFilter.FILTER_REJECT;
+                        el=el.parentElement; }
+                    return NodeFilter.FILTER_ACCEPT;
+                }});
+                const nodes=[]; let nd; while(nd=walker.nextNode()) nodes.push(nd);
+                nodes.forEach(function(n){
+                    if(!window.__sftOrigText) window.__sftOrigText=new WeakMap();
+                    if(!window.__sftOrigText.has(n)) window.__sftOrigText.set(n,n.nodeValue);
+                    const orig=window.__sftOrigText.get(n);
+                    n.nodeValue = code==='BDT' ? orig : orig.replace(/৳\s?([0-9][0-9,]*(?:\.[0-9]+)?)/g,function(_,num){
+                        const v=parseFloat(String(num).replace(/,/g,''))/rate;
+                        return symbol+v.toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2});
+                    });
+                });
+            }catch(e){}
             // Free text that contains BDT amounts (notifications, messages): every "৳123.45" is
             // converted to the chosen currency. The original sentence is kept so it can be re-converted.
             (root||document).querySelectorAll('.js-currency-text').forEach(function(el){

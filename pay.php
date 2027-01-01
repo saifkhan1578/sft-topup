@@ -132,7 +132,7 @@ require 'includes/header.php';
             </div>
             <div class="ml-auto text-right flex-shrink-0">
                 <p class="text-[11px]" style="color:rgba(255,255,255,.75);">পরিমাণ</p>
-                <p class="font-display font-bold text-xl">৳<?= number_format((float)$pr['amount_bdt'], 2) ?></p>
+                <p class="font-display font-bold text-xl" data-no-currency>৳<?= number_format((float)$pr['amount_bdt'], 2) ?></p>
             </div>
         </div>
         <?php if (!empty($pr['note'])): ?><p class="text-xs mt-3 italic" style="color:rgba(255,255,255,.92);">"<?= e($pr['note']) ?>"</p><?php endif; ?>
@@ -158,7 +158,7 @@ require 'includes/header.php';
         <div class="pr-opts">
             <label class="pr-opt">
                 <input type="radio" name="method" value="bdt" <?= $pick === 'bdt' ? 'checked' : '' ?>>
-                <span class="box"><span class="t">BDT ৳</span><span class="a">৳<?= number_format((float)$pr['amount_bdt'], 2) ?></span><span class="d">বিকাশ, নগদ, রকেট, কার্ড</span></span>
+                <span class="box"><span class="t">BDT ৳</span><span class="a" data-no-currency>৳<?= number_format((float)$pr['amount_bdt'], 2) ?></span><span class="d">বিকাশ, নগদ, রকেট, কার্ড</span></span>
                 <span class="tag">সাজেস্টেড</span>
             </label>
             <label class="pr-opt">
@@ -167,7 +167,7 @@ require 'includes/header.php';
             </label>
         </div>
         <button type="submit" class="w-full btn-glow text-slate-800 py-3 rounded-xl font-bold text-sm" id="pr-pay-btn">
-            <i class="fas fa-lock mr-1"></i> <span id="pr-pay-lbl">৳<?= number_format((float)$pr['amount_bdt'], 2) ?> পেমেন্ট করুন</span>
+            <i class="fas fa-lock mr-1"></i> <span id="pr-pay-lbl" data-no-currency>৳<?= number_format((float)$pr['amount_bdt'], 2) ?> পেমেন্ট করুন</span>
         </button>
         <script>
         (function () {

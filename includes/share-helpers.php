@@ -65,7 +65,7 @@ window.SFTShare = (function () {
         });
     }
 
-    function money(n) { return '৳' + Number(n || 0).toLocaleString('en-US', { maximumFractionDigits: 0 }); }
+    function money(n) { if (window.SFT_fmt) return window.SFT_fmt(n || 0); return '৳' + Number(n || 0).toLocaleString('en-US', { maximumFractionDigits: 0 }); }
 
     function toBlob(canvas) {
         return new Promise(function (resolve) { try { canvas.toBlob(resolve, 'image/png'); } catch (e) { resolve(null); } });

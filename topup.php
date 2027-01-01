@@ -303,7 +303,7 @@ require 'includes/header.php';
                     <button type="button" id="currency-bdt" onclick="selectGatewayCurrency('BDT')" class="gateway-currency-btn border border-violet-400 bg-violet-50 text-violet-700 rounded-lg py-2 text-xs font-bold">৳ BDT</button>
                     <button type="button" id="currency-usdt" onclick="selectGatewayCurrency('USDT')" class="gateway-currency-btn border border-slate-200 bg-white text-slate-600 rounded-lg py-2 text-xs font-bold">₮ USDT</button>
                 </div>
-                <p id="gateway-price-hint" class="text-[11px] text-slate-500 mt-2">Gateway charge will use the selected currency equivalent.</p>
+                <p id="gateway-price-hint" data-no-currency class="text-[11px] text-slate-500 mt-2">Gateway charge will use the selected currency equivalent.</p>
             </div>
 
             <?php if ($user): ?>
@@ -863,9 +863,9 @@ function updateSquadHint() {
     if (!sel || !hint) return;
     const opt = sel.options[sel.selectedIndex];
     const bal = opt ? parseFloat(opt.getAttribute('data-balance') || '0') : 0;
-    if (!selectedPrice) { hint.textContent = 'Squad balance: ৳' + bal.toFixed(2); hint.style.color = ''; return; }
-    if (bal < selectedPrice) { hint.textContent = 'Not enough in this squad (৳' + bal.toFixed(2) + ' < ৳' + Number(selectedPrice).toFixed(2) + '). Ask a teammate to add money first.'; hint.style.color = '#e11d48'; }
-    else { hint.textContent = '৳' + Number(selectedPrice).toFixed(2) + ' will be taken from the squad (balance ৳' + bal.toFixed(2) + ').'; hint.style.color = ''; }
+    if (!selectedPrice) { hint.textContent = 'Squad balance: ' + (window.SFT_fmt ? window.SFT_fmt(bal) : '৳' + bal.toFixed(2)); hint.style.color = ''; return; }
+    if (bal < selectedPrice) { const F = window.SFT_fmt || ((n) => '৳' + Number(n).toFixed(2)); hint.textContent = 'Not enough in this squad (' + F(bal) + ' < ' + F(selectedPrice) + '). Ask a teammate to add money first.'; hint.style.color = '#e11d48'; }
+    else { const F = window.SFT_fmt || ((n) => '৳' + Number(n).toFixed(2)); hint.textContent = F(selectedPrice) + ' will be taken from the squad (balance ' + F(bal) + ').'; hint.style.color = ''; }
 }
 
 function selectGatewayCurrency(currency) {
@@ -1225,7 +1225,7 @@ if (friendBtnEl) {
                 document.getElementById('friendpay-link').value = data.link;
                 document.getElementById('friendpay-wa').href = 'https://wa.me/?text=' + encodeURIComponent(msg);
                 document.getElementById('friendpay-ms').href = 'fb-messenger://share/?link=' + encodeURIComponent(data.link);
-                document.getElementById('friendpay-info').innerHTML = 'দাম ৳' + Number(data.amount).toFixed(2) + ' এখনকার মতো আটকানো আছে। লিংকটি ' + data.expires_hours + ' ঘণ্টা চলবে। বন্ধু পে করলে অর্ডার নিজে থেকে প্রসেস হবে। <a href="pay-requests.php" class="underline font-semibold">আমার লিংকগুলো</a>';
+                document.getElementById('friendpay-info').innerHTML = 'দাম ' + (window.SFT_fmt ? window.SFT_fmt(data.amount) : '৳' + Number(data.amount).toFixed(2)) + ' এখনকার মতো আটকানো আছে। লিংকটি ' + data.expires_hours + ' ঘণ্টা চলবে। বন্ধু পে করলে অর্ডার নিজে থেকে প্রসেস হবে। <a href="pay-requests.php" class="underline font-semibold">আমার লিংকগুলো</a>';
                 document.getElementById('friendpay-result').classList.remove('hidden');
                 document.getElementById('friendpay-result').scrollIntoView({ behavior: 'smooth', block: 'center' });
             })

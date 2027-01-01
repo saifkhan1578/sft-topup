@@ -9,17 +9,18 @@ $min_deposit_bdt = max(1, (float)get_setting('min_deposit', '10'));
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     verify_csrf();
     $requested_currency = strtoupper(trim((string)($_POST['currency'] ?? 'BDT')));
-    // Add Money is SFT PAY (BDT) only — USDT/other payment options removed
-    // on Saif's order. Reject forged non-BDT POSTs. Existing pending USDT
-    // deposits stay payable via their Pay/Check link + usdt-pay.php.
-    if ($requested_currency !== 'BDT') {
-        flash_set('error', 'Only SFT PAY (BDT) payment is available. Please pay in BDT.');
+    // Payment is always SFT PAY with a BDT invoice. The amount may be
+    // entered in the selected display currency (BDT/USDT); USDT amounts are
+    // converted at the existing usdt_rate and only the BDT equivalent is
+    // charged. No separate USDT payment system.
+    if (!in_array($requested_currency, ['BDT', 'USDT'], true)) {
+        flash_set('error', 'Only SFT PAY payment is available.');
         redirect('add-money.php');
     }
     $currency = currency_name($requested_currency);
     $rate = currency_rate($currency);
     $amount = round((float)($_POST['amount'] ?? 0), 2);
-    $minimum = $min_deposit_bdt;
+    $minimum = $currency === 'BDT' ? $min_deposit_bdt : ceil(($min_deposit_bdt / $rate) * 100) / 100;
 
     if ($amount <= 0 || $amount < $minimum) {
         flash_set('error', 'Minimum deposit is ' . money($minimum, $currency) . '.');
@@ -27,6 +28,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 
     $amount_bdt = to_bdt($amount, $currency, $rate);
+    if ($amount_bdt < $min_deposit_bdt) {
+        flash_set('error', 'Minimum deposit is ' . money($minimum, $currency) . '.');
+        redirect('add-money.php');
+    }
 
     // ---- Coupon (deposit_bonus) ----
     $coupon_code = trim((string)($_POST['coupon_code'] ?? ''));
@@ -291,7 +296,7 @@ $deposits = $dep_stmt->fetchAll();
             <input type="hidden" name="currency" id="deposit-currency-hidden" value="BDT">
 
             <div class="mb-2">
-                <div class="am-label"><b>1</b> Payment method <span id="am-rate-line" class="am-rate-inline"></span></div>
+                <div class="am-label"><b>1</b> Payment method <span id="am-rate-line" class="am-rate-inline" data-no-currency></span></div>
                 <div class="curr-pillbar" id="curr-pillbar">
                     <div class="curr-indicator" id="curr-indicator"></div>
                     <div class="curr-pill active" data-currency="BDT"><span class="sym">৳</span><span class="cod">SFT PAY · BDT</span></div>
@@ -320,7 +325,7 @@ $deposits = $dep_stmt->fetchAll();
             </details>
 
             <div class="am-summary mb-2" id="am-summary">
-                <div class="row"><span>You pay</span><b id="sum-pay">—</b></div>
+                <div class="row"><span>You pay</span><b id="sum-pay" data-no-currency>—</b></div>
                 <div class="row" id="sum-bonus-row" style="display:none;"><span><i class="fas fa-gift mr-1" style="color:#a855f7;"></i>Coupon bonus</span><b id="sum-bonus" style="color:#7c3aed;"></b></div>
                 <div class="row total"><span>Wallet credit</span><b id="sum-credit"></b></div>
             </div>
@@ -369,7 +374,8 @@ $deposits = $dep_stmt->fetchAll();
         <p class="dep-sheet-amt" id="sheet-amt">—</p>
         <div class="mt-3">
             <div class="dep-sheet-row"><span>Payment currency</span><b id="sheet-cur">—</b></div>
-            <div class="dep-sheet-row"><span>Exchange rate</span><b id="sheet-rate">—</b></div>
+            <div class="dep-sheet-row"><span>Exchange rate</span><b id="sheet-rate" data-no-currency>—</b></div>
+            <div class="dep-sheet-row" id="sheet-bdt-row" style="display:none;"><span>You pay via SFT PAY</span><b id="sheet-bdt" data-no-currency>—</b></div>
             <div class="dep-sheet-row" id="sheet-bonus-row" style="display:none;"><span>Coupon bonus</span><b id="sheet-bonus" style="color:#7c3aed;">—</b></div>
             <div class="dep-sheet-row"><span>Wallet credit</span><b id="sheet-credit" style="color:#0f766e;">—</b></div>
         </div>
@@ -388,10 +394,10 @@ $deposits = $dep_stmt->fetchAll();
 
 <script>
 (() => {
-    const rates = {BDT:1};
+    const rates = {BDT:1, USDT:<?= json_encode(usdt_rate()) ?>};
     const minBdt = <?= json_encode($min_deposit_bdt) ?>;
-    const order = ['BDT'];
-    const sym = {BDT:'৳'};
+    const order = ['BDT','USDT'];
+    const sym = {BDT:'৳', USDT:'₮'};
     const $ = (id) => document.getElementById(id);
     const fmt = (n) => Number(n).toLocaleString('en-US', {minimumFractionDigits:2, maximumFractionDigits:2});
     const money = (bdt, code) => sym[code] + fmt(bdt / (rates[code] || 1));
@@ -428,7 +434,7 @@ $deposits = $dep_stmt->fetchAll();
             sumPay.textContent = '—'; sumCredit.textContent = sym[code] + '0.00'; sumBonusRow.style.display = 'none'; return;
         }
         const bdt = v * rate;
-        sumPay.textContent = sym[code] + fmt(v);
+        sumPay.textContent = sym[code] + fmt(v) + (code === 'USDT' ? ' (≈৳' + fmt(bdt) + ')' : '');
         sumCredit.textContent = money(bdt + couponBonusBdt, code);
         bump(sumCredit);
         if (couponBonusBdt > 0) { sumBonusRow.style.display = 'flex'; sumBonus.textContent = '+' + money(couponBonusBdt, code); }
@@ -442,7 +448,7 @@ $deposits = $dep_stmt->fetchAll();
 
     function render(code) {
         const rate = rates[code] || 1;
-        const min = minBdt;
+        const min = code === 'BDT' ? minBdt : Math.ceil((minBdt / rate) * 100) / 100;
         $('amount-symbol').textContent = sym[code];
         $('amount-label').textContent = 'Amount (' + code + ')';
         amount.min = min.toFixed(2); amount.placeholder = min.toFixed(2);
@@ -503,6 +509,8 @@ $deposits = $dep_stmt->fetchAll();
         $('sheet-amt').textContent = sym[code] + fmt(v);
         $('sheet-cur').textContent = 'BDT · SFT PAY';
         $('sheet-rate').textContent = code === 'BDT' ? '1 BDT = ৳1.00' : '1 ' + code + ' = ৳' + fmt(rate);
+        $('sheet-bdt-row').style.display = code === 'USDT' ? 'flex' : 'none';
+        $('sheet-bdt').textContent = '৳' + fmt(v * rate);
         $('sheet-credit').textContent = money(v * rate + couponBonusBdt, code);
         $('sheet-bonus-row').style.display = couponBonusBdt > 0 ? 'flex' : 'none';
         $('sheet-bonus').textContent = '+' + money(couponBonusBdt, code);
