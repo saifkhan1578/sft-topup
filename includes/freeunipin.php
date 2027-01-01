@@ -307,7 +307,7 @@ function freeunipin_public_fetch_multi(array $urls): array {
             CURLOPT_USERAGENT=>'SFT-Topup-FreeUnipin-Sync/1.0', CURLOPT_HTTPHEADER=>['Accept: text/html,application/xhtml+xml']]);
         curl_multi_add_handle($mh, $ch); $handles[$u] = $ch;
     }
-    do { $st = curl_multi_exec($mh, $active); if ($active) curl_multi_select($mh, 1.0); } while ($active && $st === CURLM_OK);
+    $deadline=microtime(true)+40; do { $st = curl_multi_exec($mh, $active); if ($active) curl_multi_select($mh, 1.0); } while ($active && $st === CURLM_OK && microtime(true)<$deadline);
     foreach ($handles as $u => $ch) {
         $body = curl_multi_getcontent($ch); $http = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
         $out[$u] = ($http >= 200 && $http < 300 && is_string($body)) ? $body : '';
@@ -450,24 +450,30 @@ function freeunipin_api_tag_map(): array {
     return ['by_id'=>$by_id, 'by_product'=>$by_product, 'by_name_price'=>$by_name_price, 'cost_by_tag'=>$cost_by_tag];
 }
 function freeunipin_sync_live_catalog(): array {
-    freeunipin_ensure_live_columns();
+    $t0=microtime(true); $stage=function($m) use($t0){ error_log('[fu-sync] '.$m.' +'.round(microtime(true)-$t0,1).'s'); };
+    $stage('start'); freeunipin_ensure_live_columns(); $stage('ensure');
     $category = freeunipin_public_fetch('https://freeunipin.com/category/1');
     if ($category === '') throw new RuntimeException('Could not read Free Unipin public catalog page.');
     $links = freeunipin_live_page_links($category);
     if (!$links) throw new RuntimeException('No public Free Unipin top-up pages were found.');
-    error_log('[fu-sync] category links '.count($links)); $tag_map = freeunipin_live_tag_map();
-    $api_tags = freeunipin_api_tag_map(); error_log('[fu-sync] api tags '.count($api_tags['by_id']));
+    $stage('category links '.count($links)); $tag_map = freeunipin_live_tag_map();
+    $api_tags = freeunipin_api_tag_map(); $stage('api tags '.count($api_tags['by_id']));
     $source_codes = ['18'=>'fu_uid_bd','90'=>'fu_unipin_bd','91'=>'fu_imo','71'=>'fu_ff_bd','81'=>'fu_ff_bd','92'=>'fu_uid_tw','97'=>'fu_bigo','96'=>'fu_roblox_us','95'=>'fu_ff_sgmy','79'=>'fu_shell_sg','77'=>'fu_ff_like','74'=>'fu_pubg_uc','73'=>'fu_ff_id'];
     $pdo = db(); $cat = $pdo->prepare('SELECT id FROM categories WHERE name=? LIMIT 1'); $cat->execute(['Free Unipin']); $cat_id = (int)$cat->fetchColumn();
     if (!$cat_id) { $pdo->prepare('INSERT INTO categories (name, sort_order, status) VALUES (?,50,1)')->execute(['Free Unipin']); $cat_id=(int)$pdo->lastInsertId(); }
     $__r=provider_pricing_rule('freeunipin'); $rate=$__r['rate']; $mode=$__r['mode']; $markup=$__r['value']; $gw=$__r['gateway']; $other=$__r['other'];
     $result=['games'=>0,'packages_added'=>0,'packages_updated'=>0,'unknown'=>0,'pages'=>count($links)]; $sort=0;
-    error_log('[fu-sync] fetching pages'); $pages_html = freeunipin_public_fetch_multi(array_map(fn($l)=>(string)$l['url'], array_values($links)));
+    $stage('fetching pages'); $pages_html = freeunipin_public_fetch_multi(array_map(fn($l)=>(string)$l['url'], array_values($links)));
+    $stage('pages fetched '.count(array_filter($pages_html)));
+    // Preload existing rows: per-item SELECTs to TiDB made sync take minutes.
+    $svc_by_code=[]; foreach($pdo->query("SELECT * FROM services WHERE provider_name='freeunipin'")->fetchAll() as $r) $svc_by_code[(string)$r['provider_game_code']]=$r;
+    $prod_by_key=[]; foreach($pdo->query("SELECT * FROM products WHERE provider_name='freeunipin'")->fetchAll() as $r){ foreach(['provider_source_id','provider_pack','name'] as $f){ $v=trim((string)($r[$f]??'')); if($v!=='') $prod_by_key[$r['service_id'].'|'.$v] ??= $r; } }
+    $stage('preloaded svc '.count($svc_by_code).' prod '.count($prod_by_key));
     foreach ($links as $link) {
         $html=$pages_html[$link['url']] ?? ''; if ($html==='') continue;
         $meta=freeunipin_live_page_meta($html,(string)$link['name'],(string)$link['image']); $name=trim((string)$meta['name']); if ($name==='') continue;
         $code=freeunipin_live_slug_code($link['url']); $image=(string)$meta['image'];
-        $find=$pdo->prepare("SELECT * FROM services WHERE provider_name='freeunipin' AND provider_game_code=? LIMIT 1"); $find->execute([$code]); $service=$find->fetch();
+        $service=$svc_by_code[$code] ?? null;
         if (!$service) { $pdo->prepare("INSERT INTO services (category_id,name,description,image,sort_order,status,requires_user_id,requires_server_id,requires_char_name,provider_name,provider_game_code) VALUES (?,?,?, ?,?,?,1,0,0,'freeunipin',?)")->execute([$cat_id,$name,'Live Free Unipin catalog',$image,$sort+=10,1, $code]); $service_id=(int)$pdo->lastInsertId(); $result['games']++; }
         else { $service_id=(int)$service['id']; $pdo->prepare("UPDATE services SET name=?, image=COALESCE(NULLIF(?,''),image), status=1 WHERE id=?")->execute([$name,$image,$service_id]); }
         $items=(array)($meta['packages'] ?? []); $order=0;
@@ -508,7 +514,7 @@ function freeunipin_sync_live_catalog(): array {
             $provider_pack=$tag!=='' ? $tag : 'live:' . $source_id; $stock_status=($tag===''?'unavailable_tag_line':(($stock!==null && $stock<=0)?'out_of_stock':'available')); if ($tag==='') $result['unknown']++;
             $old_stock = null;
             $total=pricing_total_cost($usd,$rate,$gw,$other); $price=pricing_selling_price($total,$mode,$markup); $group=freeunipin_group_label($pname,'topup'); $requires_user=preg_match('/voucher|gift card|unipin|uc kh/i',$name) ? 0 : 1; $order+=10;
-            $ex=$pdo->prepare('SELECT * FROM products WHERE service_id=? AND (provider_source_id=? OR provider_pack=? OR name=?) ORDER BY id LIMIT 1'); $ex->execute([$service_id,$source_id,$provider_pack,$pname]); $old=$ex->fetch();
+            $old=$prod_by_key[$service_id.'|'.$source_id] ?? $prod_by_key[$service_id.'|'.$provider_pack] ?? $prod_by_key[$service_id.'|'.$pname] ?? null;
             if ($old) {
                 $old_stock = array_key_exists('provider_stock_count',$old) && $old['provider_stock_count'] !== null ? (int)$old['provider_stock_count'] : null;
                 $price_sql=((int)($old['price_locked']??0)===1)?'price':'?';
@@ -519,7 +525,7 @@ function freeunipin_sync_live_catalog(): array {
             }
         }
     }
-    return $result;
+    $stage('done'); return $result;
 }
 
 function freeunipin_logo_map(): array {

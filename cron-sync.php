@@ -56,7 +56,7 @@ try { $zbr_checked = zbrlike_poll_processing(15); if ($zbr_checked) echo "ZBR X 
 $lock_path = __DIR__ . '/uploads/cron-sync.lock';
 // A sync that died/hung must not block catalog updates forever: steal a lock
 // older than 4 minutes (unlinking breaks the stuck holder's flock).
-if (is_file($lock_path) && time() - (int)@filemtime($lock_path) > 240) @unlink($lock_path);
+if (is_file($lock_path) && time() - (int)@filemtime($lock_path) > 720) @unlink($lock_path);
 $lock = @fopen($lock_path, 'c');
 if (!$lock || !@flock($lock, LOCK_EX | LOCK_NB)) {
     http_response_code(409);
