@@ -43,7 +43,22 @@ function uid_default_provider(): array {
     ];
 }
 
-/** Saif's own SFTFF API — first provider for Free Fire (BD). */
+/** FreeUniPin UID validation (reseller docs section 7): no auth, 5 req/min/IP. */
+function uid_freeunipin_provider(): array {
+    return [
+        'name' => 'FreeUniPin CheckUID',
+        'enabled' => 1,
+        'games' => 'freefire,free fire,ff,uid topup,weekly lite,weekly membership,level up pass,lavel up pass,ff like',
+        'url' => 'https://freeunipin.com/api/checkuid?uid={uid}',
+        'method' => 'GET',
+        'header' => '',
+        'keys' => '',
+        'name_path' => 'message',
+        'region_path' => '',
+    ];
+}
+
+/** Saif's own SFTFF API — fallback provider for Free Fire (BD). */
 function uid_ffchecker_provider(): array {
     return [
         'name' => 'SFTFF (নিজের API)',
@@ -110,6 +125,15 @@ function uid_load_providers(): array {
     }
     if (!$has_checker) {
         array_unshift($out, array_merge(uid_default_provider(), uid_ffchecker_provider()));
+    }
+    // FreeUniPin CheckUID first: docs section 7, no auth, ~1.5s. SFTFF
+    // bot login can hang on 429, so it stays as fallback only.
+    $has_fu = false;
+    foreach ($out as $p) {
+        if (strpos((string)($p['url'] ?? ''), 'freeunipin.com/api/checkuid') !== false) { $has_fu = true; break; }
+    }
+    if (!$has_fu) {
+        array_unshift($out, array_merge(uid_default_provider(), uid_freeunipin_provider()));
     }
     return $out;
 }
@@ -249,6 +273,9 @@ function uid_call_provider(array $p, string $uid, string $server = ''): array {
             $data = json_decode($response, true);
             if (is_array($data)) {
                 $nick = uid_json_path($data, trim((string)$p['name_path']));
+                if ($nick !== null && strtoupper(trim($nick)) === 'UID INVALID') {
+                    return ['success' => false, 'message' => 'Invalid UID', 'final' => true];
+                }
                 if ($nick !== null && trim($nick) !== '') {
                     $region = uid_json_path($data, trim((string)$p['region_path']));
                     return ['success' => true, 'nickname' => trim($nick), 'region' => $region !== null && $region !== '' ? $region : 'Unknown'];
