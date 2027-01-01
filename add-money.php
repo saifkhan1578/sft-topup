@@ -5,28 +5,21 @@ usdt_payreq_schema_ready();   // adds deposits.target_order_id (friend-paid USDT
 
 $user = get_user();
 $min_deposit_bdt = max(1, (float)get_setting('min_deposit', '10'));
-$usd_rate = usd_rate(); $usdt_rate = usdt_rate();
-$usdt_on = usdt_enabled();
-$usdt_chain_cfg = usdt_chain_cfg(usdt_active_chain());
-$usdt_net_label = (string)$usdt_chain_cfg['label'];     // e.g. "BNB Smart Chain (BEP20)"
-$usdt_min = usdt_min_crypto();                           // crypto-only minimum (USDT); BDT keeps min_deposit
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     verify_csrf();
     $requested_currency = strtoupper(trim((string)($_POST['currency'] ?? 'BDT')));
-    // USD is intentionally not offered here: crypto deposits are USDT on BSC.
-    // Reject forged USD POSTs instead of silently treating USD as USDT.
-    if ($requested_currency === 'USD') {
-        flash_set('error', 'USD option is unavailable. Please select USDT and pay USDT on BNB Smart Chain (BEP20).');
+    // Add Money is SFT PAY (BDT) only — USDT/other payment options removed
+    // on Saif's order. Reject forged non-BDT POSTs. Existing pending USDT
+    // deposits stay payable via their Pay/Check link + usdt-pay.php.
+    if ($requested_currency !== 'BDT') {
+        flash_set('error', 'Only SFT PAY (BDT) payment is available. Please pay in BDT.');
         redirect('add-money.php');
     }
     $currency = currency_name($requested_currency);
     $rate = currency_rate($currency);
     $amount = round((float)($_POST['amount'] ?? 0), 2);
-    $is_crypto_post = ($currency !== 'BDT' && usdt_enabled());
-    if ($is_crypto_post)         $minimum = $usdt_min;                                  // USD/USDT paid on-chain: own minimum (default 5)
-    elseif ($currency === 'BDT') $minimum = $min_deposit_bdt;
-    else                         $minimum = round($min_deposit_bdt / $rate, 2);
+    $minimum = $min_deposit_bdt;
 
     if ($amount <= 0 || $amount < $minimum) {
         flash_set('error', 'Minimum deposit is ' . money($minimum, $currency) . '.');
@@ -34,32 +27,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 
     $amount_bdt = to_bdt($amount, $currency, $rate);
-
-    // Do not create unlimited unpaid crypto pages. Reuse only the latest active
-    // USDT deposit for the SAME requested amount. If the user changes 10 USDT
-    // to 100 USDT, a new exact payment page is created instead of opening the
-    // old 10 USDT page again.
-    if ($currency === 'USDT' && usdt_enabled()) {
-        $pending = db()->prepare("SELECT reference FROM deposits WHERE user_id=? AND currency='USDT' AND amount=? AND pay_method=? AND status='awaiting_payment' AND usdt_expires_ts >= ? AND target_order_id IS NULL ORDER BY id DESC LIMIT 1");
-        $pending->execute([(int)$user['id'], number_format($amount, 2, '.', ''), USDT_METHOD, time() - USDT_GRACE]);
-        $pending_ref = (string)$pending->fetchColumn();
-        if ($pending_ref !== '') {
-            redirect('usdt-pay.php?ref=' . urlencode($pending_ref));
-        }
-
-        // A new amount is allowed only five times in a rolling 15-minute
-        // window. Reopening the same amount above does not consume a slot.
-        $attempts = db()->prepare("SELECT COUNT(*) FROM deposits WHERE user_id=? AND currency='USDT' AND target_order_id IS NULL AND created_at >= DATE_SUB(NOW(), INTERVAL 15 MINUTE)");
-        $attempts->execute([(int)$user['id']]);
-        if ((int)$attempts->fetchColumn() >= 5) {
-            $oldest_q = db()->prepare("SELECT MIN(created_at) FROM deposits WHERE user_id=? AND currency='USDT' AND created_at >= DATE_SUB(NOW(), INTERVAL 15 MINUTE)");
-            $oldest_q->execute([(int)$user['id']]);
-            $wait_seconds = max(1, ((int)strtotime((string)$oldest_q->fetchColumn()) + 900) - time());
-            $wait_label = intdiv($wait_seconds, 60) . 'm ' . ($wait_seconds % 60) . 's';
-            flash_set('error', 'USDT attempt limit reached. Please try again after ' . $wait_label . ' (১৫ মিনিটে সর্বোচ্চ ৫টি নতুন attempt)।');
-            redirect('add-money.php');
-        }
-    }
 
     // ---- Coupon (deposit_bonus) ----
     $coupon_code = trim((string)($_POST['coupon_code'] ?? ''));
@@ -93,19 +60,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         telegram_notify_admin("⚠️ <b>High-risk deposit started</b>\nRef: " . $reference . "\nUser: " . $user['name'] . "\nAmount: ৳ " . number_format($amount_bdt, 2) . "\nScore: " . $fraud['score'] . "\nReasons: " . implode('; ', $fraud['reasons']) . "\n\n(Observe-only mode: not blocked.)");
     }
 
-    // ---- USD / USDT -> on-chain USDT (EVM network chosen in Admin, default BEP20), auto-verified. BDT keeps using the Bangladeshi gateway. ----
-    if ($currency !== 'BDT' && usdt_enabled()) {
-        if (!throttle_allowed('usdt_create', 8, 3600)) {
-            db()->prepare("UPDATE deposits SET status='rejected' WHERE reference=? AND status='awaiting_payment'")->execute([$reference]);
-            flash_set('error', 'Too many USDT payments started. Please wait a while and try again.');
-            redirect('add-money.php');
-        }
-        throttle_hit('usdt_create', 3600);
-        $q = db()->prepare('SELECT id FROM deposits WHERE reference=? LIMIT 1'); $q->execute([$reference]);
-        $dep_id = (int)$q->fetchColumn();
-        usdt_attach($dep_id, $amount, false);
-        redirect('usdt-pay.php?ref=' . urlencode($reference));
-    }
 
     // The gateway is always charged a plain BDT amount, so the
     // gateway is always charged in BDT — amount/currency above are only
@@ -337,11 +291,10 @@ $deposits = $dep_stmt->fetchAll();
             <input type="hidden" name="currency" id="deposit-currency-hidden" value="BDT">
 
             <div class="mb-2">
-                <div class="am-label"><b>1</b> Currency <span id="am-rate-line" class="am-rate-inline"></span></div>
+                <div class="am-label"><b>1</b> Payment method <span id="am-rate-line" class="am-rate-inline"></span></div>
                 <div class="curr-pillbar" id="curr-pillbar">
                     <div class="curr-indicator" id="curr-indicator"></div>
-                    <div class="curr-pill active" data-currency="BDT"><span class="sym">৳</span><span class="cod">BDT</span></div>
-                    <div class="curr-pill" data-currency="USDT"><span class="sym">₮</span><span class="cod">USDT</span></div>
+                    <div class="curr-pill active" data-currency="BDT"><span class="sym">৳</span><span class="cod">SFT PAY · BDT</span></div>
                 </div>
             </div>
 
@@ -366,11 +319,6 @@ $deposits = $dep_stmt->fetchAll();
                 <input type="hidden" name="coupon_code" id="dep-coupon-code-hidden" value="">
             </details>
 
-            <div id="am-usdt-note" class="rounded-xl bg-sky-50 border border-sky-200 p-2.5 mb-2 text-[11.5px] text-sky-800" style="display:none;">
-                <i class="fas fa-bolt mr-1"></i><b>USDT · <?= e($usdt_net_label) ?> · Auto verified.</b> Next step shows our wallet address and the exact amount to receive. A tiny unique amount is added so we can match your payment automatically. Wallet credit is based on the amount you enter.
-                <br><b>Minimum: <?= e(rtrim(rtrim(number_format($usdt_min, 2, '.', ''), '0'), '.')) ?> USDT.</b> Send only on the <b><?= e((string)$usdt_chain_cfg['name']) ?></b> network.
-                <br><span class="text-[10.5px]">Same amount opens the same pending page; a different amount opens a new page. Maximum 5 new USDT attempts in 15 minutes. · একই amount হলে আগের pending page খুলবে, amount বদলালে নতুন page হবে; ১৫ মিনিটে সর্বোচ্চ ৫টি নতুন attempt।</span>
-            </div>
             <div class="am-summary mb-2" id="am-summary">
                 <div class="row"><span>You pay</span><b id="sum-pay">—</b></div>
                 <div class="row" id="sum-bonus-row" style="display:none;"><span><i class="fas fa-gift mr-1" style="color:#a855f7;"></i>Coupon bonus</span><b id="sum-bonus" style="color:#7c3aed;"></b></div>
@@ -378,7 +326,7 @@ $deposits = $dep_stmt->fetchAll();
             </div>
 
             <button type="submit" class="dep-submit" id="dep-submit-btn">
-                <span class="dep-submit-label"><i class="fas fa-shield-halved mr-1.5"></i> Proceed to Secure Payment</span>
+                <span class="dep-submit-label"><i class="fas fa-shield-halved mr-1.5"></i> Pay with SFT PAY</span>
                 <span class="dep-submit-spinner"><i class="fas fa-circle-notch fa-spin"></i> Please wait…</span>
             </button>
             <p class="text-center text-[10px] text-slate-400 mt-1"><i class="fas fa-lock mr-1"></i>Secure checkout · <i class="fas fa-bolt mx-1"></i>Instant credit</p>
@@ -440,13 +388,10 @@ $deposits = $dep_stmt->fetchAll();
 
 <script>
 (() => {
-    const rates = {BDT:1, USD:<?= json_encode($usd_rate) ?>, USDT:<?= json_encode($usdt_rate) ?>};
+    const rates = {BDT:1};
     const minBdt = <?= json_encode($min_deposit_bdt) ?>;
-    const usdtOn = <?= json_encode($usdt_on) ?>;
-    const usdtMin = <?= json_encode($usdt_min) ?>;
-    const usdtNet = <?= json_encode($usdt_net_label) ?>;
-    const order = ['BDT','USDT'];
-    const sym = {BDT:'৳', USDT:'₮'};
+    const order = ['BDT'];
+    const sym = {BDT:'৳'};
     const $ = (id) => document.getElementById(id);
     const fmt = (n) => Number(n).toLocaleString('en-US', {minimumFractionDigits:2, maximumFractionDigits:2});
     const money = (bdt, code) => sym[code] + fmt(bdt / (rates[code] || 1));
@@ -497,8 +442,7 @@ $deposits = $dep_stmt->fetchAll();
 
     function render(code) {
         const rate = rates[code] || 1;
-        const crypto = usdtOn && code !== 'BDT';
-        const min = crypto ? usdtMin : (code === 'BDT' ? minBdt : Math.ceil((minBdt / rate) * 100) / 100);
+        const min = minBdt;
         $('amount-symbol').textContent = sym[code];
         $('amount-label').textContent = 'Amount (' + code + ')';
         amount.min = min.toFixed(2); amount.placeholder = min.toFixed(2);
@@ -510,7 +454,6 @@ $deposits = $dep_stmt->fetchAll();
         const nice = (code === 'BDT') ? [50,100,200,500,1000,2000,5000] : [5,10,20,50,100,200,500];
         let values = nice.filter(v => v >= min).slice(0, 4);
         while (values.length < 4) { const last = values.length ? values[values.length - 1] : min / 2; values.push(Math.round(Math.max(last * 2, min) * 100) / 100); }
-        if (crypto) { values = [usdtMin, usdtMin * 2, usdtMin * 4, usdtMin * 10].map(v => Math.round(v * 100) / 100); }
         quick.innerHTML = values.map((v, i) => '<button type="button" class="qa-chip" style="animation-delay:' + (i * 60) + 'ms" data-value="' + v + '">' + sym[code] + v + '</button>').join('');
         quick.querySelectorAll('.qa-chip').forEach(btn => btn.addEventListener('click', (e) => {
             quick.querySelectorAll('.qa-chip').forEach(b => b.classList.remove('picked'));
@@ -521,10 +464,8 @@ $deposits = $dep_stmt->fetchAll();
             r.style.left = (e.clientX - rc.left - 10) + 'px'; r.style.top = (e.clientY - rc.top - 10) + 'px'; r.style.width = r.style.height = '20px';
             btn.appendChild(r); setTimeout(() => r.remove(), 550);
         }));
-        const isCrypto = usdtOn && code !== 'BDT';
-        const note = $('am-usdt-note'); if (note) note.style.display = isCrypto ? 'block' : 'none';
         const lbl = document.querySelector('#dep-submit-btn .dep-submit-label');
-        if (lbl) lbl.innerHTML = isCrypto ? '<i class="fab fa-bitcoin mr-1.5"></i> Pay with USDT (' + usdtNet + ')' : '<i class="fas fa-shield-halved mr-1.5"></i> Proceed to Secure Payment';
+        if (lbl) lbl.innerHTML = '<i class="fas fa-shield-halved mr-1.5"></i> Pay with SFT PAY';
         updateSummary();
     }
 
@@ -560,7 +501,7 @@ $deposits = $dep_stmt->fetchAll();
     function openSheet() {
         const code = current(), v = parseFloat(amount.value), rate = rates[code] || 1;
         $('sheet-amt').textContent = sym[code] + fmt(v);
-        $('sheet-cur').textContent = (usdtOn && code !== 'BDT') ? 'USDT · ' + usdtNet : code;
+        $('sheet-cur').textContent = 'BDT · SFT PAY';
         $('sheet-rate').textContent = code === 'BDT' ? '1 BDT = ৳1.00' : '1 ' + code + ' = ৳' + fmt(rate);
         $('sheet-credit').textContent = money(v * rate + couponBonusBdt, code);
         $('sheet-bonus-row').style.display = couponBonusBdt > 0 ? 'flex' : 'none';
