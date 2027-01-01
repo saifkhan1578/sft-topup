@@ -53,7 +53,7 @@ try { $zbr_checked = zbrlike_poll_processing(15); if ($zbr_checked) echo "ZBR X 
 // Free-host cron services can overlap when one provider request is slow. A
 // short file lock makes the sync single-flight: the next scheduled run will
 // continue from the saved cursor instead of racing and writing duplicates.
-$lock_path = __DIR__ . '/uploads/cron-sync.lock';
+$lock_path = sys_get_temp_dir() . '/sfttopup-cron-sync.lock';
 // A sync that died/hung must not block catalog updates forever: steal a lock
 // older than 4 minutes (unlinking breaks the stuck holder's flock).
 if (is_file($lock_path) && time() - (int)@filemtime($lock_path) > 720) @unlink($lock_path);
