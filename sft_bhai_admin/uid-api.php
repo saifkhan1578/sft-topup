@@ -3,6 +3,18 @@ require '../config.php';
 require '../includes/uid_checker.php';
 require_admin();
 
+
+// ---- Quick save: SFTFF (sftuid) API key ----
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['form_action'] ?? '') === 'save_sftff_key') {
+    verify_csrf();
+    $k = trim((string)($_POST['sftff_api_key'] ?? ''));
+    if ($k !== '') {
+        db()->prepare("INSERT INTO settings (setting_key, value) VALUES ('sftff_api_key', ?) ON DUPLICATE KEY UPDATE value = VALUES(value)")->execute([$k]);
+        flash_set('success', 'SFTFF UID checker key saved. Free Fire pages now show the Check button.');
+    }
+    redirect('uid-api.php');
+}
+
 // ---- Save all providers ----
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['form_action'] ?? '') === 'save') {
     verify_csrf();
@@ -77,6 +89,16 @@ $field = 'w-full border border-slate-200 rounded-xl px-3 py-2.5 text-sm';
     <p class="mt-1">In the <b>URL</b> use <code>{uid}</code> for the Player ID (and <code>{server}</code> if the API needs the server/zone). <b>Nickname path</b> is where the name is inside the JSON, with dots, e.g. <code>AccountInfo.AccountName</code>. Use the <b>Test</b> button before saving.</p>
 </div>
 
+
+<div class="card p-4 mb-5">
+  <p class="font-display font-bold text-sm mb-1">SFTFF UID Check (নিজের API)</p>
+  <p class="text-xs text-slate-500 mb-3">Status: <?= trim((string)get_setting('sftff_api_key','')) !== '' || (defined('SFTFF_API_KEY') && trim((string)SFTFF_API_KEY) !== '') ? '<b class="text-emerald-600">Key set — Free Fire UID check ON</b>' : '<b class="text-rose-500">Key missing</b> — sftuid.onrender.com dashboard থেকে API key বানিয়ে এখানে paste করো' ?></p>
+  <form method="POST" class="flex gap-2">
+    <input type="hidden" name="csrf_token" value="<?= csrf_token() ?>"><input type="hidden" name="form_action" value="save_sftff_key">
+    <input type="password" name="sftff_api_key" placeholder="Paste SFTFF API key (ffk_...)" class="flex-1 border border-slate-200 rounded-xl px-3 py-2.5 text-sm">
+    <button class="bg-emerald-600 text-white px-4 rounded-xl text-sm font-bold">Save key</button>
+  </form>
+</div>
 <form method="POST" id="uid-form">
     <input type="hidden" name="csrf_token" value="<?= csrf_token() ?>">
     <input type="hidden" name="form_action" value="save">

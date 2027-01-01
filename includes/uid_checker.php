@@ -52,7 +52,7 @@ function uid_ffchecker_provider(): array {
         'url' => 'https://sftuid.onrender.com/api/v1/lookup?uid={uid}',
         'method' => 'GET',
         'header' => 'X-API-KEY',
-        'keys' => (defined('SFTFF_API_KEY') ? (string)SFTFF_API_KEY : ''),
+        'keys' => (defined('SFTFF_API_KEY') && trim((string)SFTFF_API_KEY) !== '' ? (string)SFTFF_API_KEY : (function_exists('get_setting') ? trim((string)get_setting('sftff_api_key','')) : '')),
         'name_path' => 'data.nickname',
         'region_path' => 'data.region',
     ];
@@ -82,8 +82,8 @@ function uid_load_providers(): array {
         // fills the SFTFF provider when no key was saved in admin.
         if (strpos((string)($p['url'] ?? ''), 'sftuid.onrender.com/api/v1/lookup') !== false
             && trim((string)($p['keys'] ?? '')) === ''
-            && defined('SFTFF_API_KEY') && trim((string)SFTFF_API_KEY) !== '') {
-            $p['keys'] = (string)SFTFF_API_KEY;
+            && ((defined('SFTFF_API_KEY') && trim((string)SFTFF_API_KEY) !== '') || trim((string)get_setting('sftff_api_key','')) !== '')) {
+            $p['keys'] = (defined('SFTFF_API_KEY') && trim((string)SFTFF_API_KEY) !== '') ? (string)SFTFF_API_KEY : trim((string)get_setting('sftff_api_key',''));
         }
         $out[] = $p;
     }

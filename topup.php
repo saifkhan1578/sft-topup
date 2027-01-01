@@ -986,6 +986,20 @@ if (checkBtn) {
     });
 }
 
+
+// Auto UID check: typing a full UID checks the player name by itself (debounced).
+(function(){
+    const input = document.getElementById('game-player-id');
+    if (!input || !checkBtn) return;
+    let t = null, last = '';
+    input.addEventListener('input', function(){
+        clearTimeout(t);
+        const uid = input.value.trim();
+        if (!/^\d{6,}$/.test(uid) || uid === last || checkBtn.classList.contains('hidden')) return;
+        t = setTimeout(function(){ last = uid; checkBtn.click(); }, 900);
+    });
+})();
+
 topupForm.addEventListener('submit', function(e) {
     if (serverNeedsValue && !document.getElementById('server-id-value').value.trim()) {
         e.preventDefault();
