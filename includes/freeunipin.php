@@ -447,7 +447,7 @@ function freeunipin_api_tag_map(): array {
     return ['by_id'=>$by_id, 'by_product'=>$by_product, 'by_name_price'=>$by_name_price, 'cost_by_tag'=>$cost_by_tag];
 }
 function freeunipin_sync_live_catalog(): array {
-    $t0=microtime(true); $stage=function($m) use($t0){ $line='[fu-sync] '.$m.' +'.round(microtime(true)-$t0,1).'s'; error_log($line); if(!empty($GLOBALS['fu_stage_echo'])){ echo $line."\n"; @ob_flush(); flush(); } };
+    $t0=microtime(true); $stage=function($m) use($t0){ $line='[fu-sync] '.$m.' +'.round(microtime(true)-$t0,1).'s'; error_log($line); if(!empty($GLOBALS['fu_stage_echo'])){ echo $line."\n"; @ob_flush(); flush(); } try{ db()->prepare("INSERT INTO settings (setting_key,value) VALUES ('fu_sync_stage',?) ON DUPLICATE KEY UPDATE value=VALUES(value)")->execute([$line.' '.date('H:i:s')]); }catch(Throwable $e){} };
     $stage('start'); freeunipin_ensure_live_columns(); $stage('ensure');
     $category = freeunipin_public_fetch('https://freeunipin.com/category/1');
     if ($category === '') throw new RuntimeException('Could not read Free Unipin public catalog page.');
