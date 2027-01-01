@@ -227,8 +227,10 @@ function uid_call_provider(array $p, string $uid, string $server = ''): array {
         $opts = [
             CURLOPT_RETURNTRANSFER => true,
             CURLOPT_HTTPHEADER => $hdrs,
-            CURLOPT_CONNECTTIMEOUT => 6,
-            CURLOPT_TIMEOUT => 12,
+            CURLOPT_CONNECTTIMEOUT => 10,
+            // SFTFF is on Render free tier: a sleeping instance can take
+            // 30s+ to wake, so 12s timed out with HTTP 0 and no name.
+            CURLOPT_TIMEOUT => 45,
             CURLOPT_FOLLOWLOCATION => true,
             CURLOPT_MAXREDIRS => 2,
             CURLOPT_SSL_VERIFYPEER => true,
