@@ -171,7 +171,7 @@ if (!empty($input['admin'])) {
         $_SESSION['admin_id'] = (int)$admin['id'];
         $_SESSION['admin_last_seen'] = time();
         $_SESSION['admin_username'] = (string)$admin['username'];
-        fb_json(['success' => true, 'message' => 'Admin logged in', 'redirect' => ADMIN_DIR . '/index.php']);
+        fb_json(['success' => true, 'message' => 'Admin logged in', 'redirect' => '/' . ADMIN_DIR . '/index.php']);
     } catch (Throwable $e) {
         error_log('firebase admin login failed: ' . $e->getMessage());
         fb_json(['success' => false, 'message' => 'Admin login failed. Please try again.'], 500);
