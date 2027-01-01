@@ -54,7 +54,11 @@ try { $zbr_checked = zbrlike_poll_processing(15); if ($zbr_checked) echo "ZBR X 
 // short file lock makes the sync single-flight: the next scheduled run will
 // continue from the saved cursor instead of racing and writing duplicates.
 $lock_path = __DIR__ . '/uploads/cron-sync.lock';
+// A sync that died/hung must not block catalog updates forever: steal a lock
+// older than 4 minutes (unlinking breaks the stuck holder's flock).
+if (is_file($lock_path) && time() - (int)@filemtime($lock_path) > 240) @unlink($lock_path);
 $lock = @fopen($lock_path, 'c');
+if ($lock) @touch($lock_path);
 if (!$lock || !@flock($lock, LOCK_EX | LOCK_NB)) {
     http_response_code(409);
     echo "Another catalog sync is already running; this run was skipped safely.\n";

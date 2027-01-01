@@ -52,7 +52,7 @@ function freeunipin_request(string $method, string $path, ?array $payload = null
         CURLOPT_RETURNTRANSFER => true,
         CURLOPT_CUSTOMREQUEST  => strtoupper($method),
         CURLOPT_CONNECTTIMEOUT => 6,
-        CURLOPT_TIMEOUT        => 25,
+        CURLOPT_TIMEOUT        => 15,
         CURLOPT_SSL_VERIFYPEER => true,
         CURLOPT_SSL_VERIFYHOST => 2,
         CURLOPT_FOLLOWLOCATION => true,
@@ -285,7 +285,7 @@ function freeunipin_public_fetch(string $url): string {
     $ch = curl_init($url);
     curl_setopt_array($ch, [
         CURLOPT_RETURNTRANSFER => true, CURLOPT_FOLLOWLOCATION => true, CURLOPT_MAXREDIRS => 3,
-        CURLOPT_CONNECTTIMEOUT => 8, CURLOPT_TIMEOUT => 25, CURLOPT_SSL_VERIFYPEER => true,
+        CURLOPT_CONNECTTIMEOUT => 6, CURLOPT_TIMEOUT => 12, CURLOPT_SSL_VERIFYPEER => true,
         CURLOPT_SSL_VERIFYHOST => 2, CURLOPT_USERAGENT => 'SFT-Topup-FreeUnipin-Sync/1.0',
         CURLOPT_HTTPHEADER => ['Accept: text/html,application/xhtml+xml'],
     ]);
@@ -303,7 +303,7 @@ function freeunipin_public_fetch_multi(array $urls): array {
         if (!preg_match('#^https://freeunipin\.com/#i', $u)) { $out[$u]=''; continue; }
         $ch = curl_init($u);
         curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER=>true, CURLOPT_FOLLOWLOCATION=>true, CURLOPT_MAXREDIRS=>3,
-            CURLOPT_CONNECTTIMEOUT=>8, CURLOPT_TIMEOUT=>20, CURLOPT_SSL_VERIFYPEER=>true, CURLOPT_SSL_VERIFYHOST=>2,
+            CURLOPT_CONNECTTIMEOUT=>6, CURLOPT_TIMEOUT=>15, CURLOPT_SSL_VERIFYPEER=>true, CURLOPT_SSL_VERIFYHOST=>2,
             CURLOPT_USERAGENT=>'SFT-Topup-FreeUnipin-Sync/1.0', CURLOPT_HTTPHEADER=>['Accept: text/html,application/xhtml+xml']]);
         curl_multi_add_handle($mh, $ch); $handles[$u] = $ch;
     }
@@ -455,14 +455,14 @@ function freeunipin_sync_live_catalog(): array {
     if ($category === '') throw new RuntimeException('Could not read Free Unipin public catalog page.');
     $links = freeunipin_live_page_links($category);
     if (!$links) throw new RuntimeException('No public Free Unipin top-up pages were found.');
-    $tag_map = freeunipin_live_tag_map();
-    $api_tags = freeunipin_api_tag_map();
+    error_log('[fu-sync] category links '.count($links)); $tag_map = freeunipin_live_tag_map();
+    $api_tags = freeunipin_api_tag_map(); error_log('[fu-sync] api tags '.count($api_tags['by_id']));
     $source_codes = ['18'=>'fu_uid_bd','90'=>'fu_unipin_bd','91'=>'fu_imo','71'=>'fu_ff_bd','81'=>'fu_ff_bd','92'=>'fu_uid_tw','97'=>'fu_bigo','96'=>'fu_roblox_us','95'=>'fu_ff_sgmy','79'=>'fu_shell_sg','77'=>'fu_ff_like','74'=>'fu_pubg_uc','73'=>'fu_ff_id'];
     $pdo = db(); $cat = $pdo->prepare('SELECT id FROM categories WHERE name=? LIMIT 1'); $cat->execute(['Free Unipin']); $cat_id = (int)$cat->fetchColumn();
     if (!$cat_id) { $pdo->prepare('INSERT INTO categories (name, sort_order, status) VALUES (?,50,1)')->execute(['Free Unipin']); $cat_id=(int)$pdo->lastInsertId(); }
     $__r=provider_pricing_rule('freeunipin'); $rate=$__r['rate']; $mode=$__r['mode']; $markup=$__r['value']; $gw=$__r['gateway']; $other=$__r['other'];
     $result=['games'=>0,'packages_added'=>0,'packages_updated'=>0,'unknown'=>0,'pages'=>count($links)]; $sort=0;
-    $pages_html = freeunipin_public_fetch_multi(array_map(fn($l)=>(string)$l['url'], array_values($links)));
+    error_log('[fu-sync] fetching pages'); $pages_html = freeunipin_public_fetch_multi(array_map(fn($l)=>(string)$l['url'], array_values($links)));
     foreach ($links as $link) {
         $html=$pages_html[$link['url']] ?? ''; if ($html==='') continue;
         $meta=freeunipin_live_page_meta($html,(string)$link['name'],(string)$link['image']); $name=trim((string)$meta['name']); if ($name==='') continue;
