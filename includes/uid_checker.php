@@ -48,7 +48,7 @@ function uid_ffchecker_provider(): array {
     return [
         'name' => 'SFTFF (নিজের API)',
         'enabled' => 1,
-        'games' => 'freefire,free fire,ff',
+        'games' => 'freefire,free fire,ff,uid topup,weekly lite,weekly membership,level up pass,lavel up pass,ff like',
         'url' => 'https://sftuid.onrender.com/api/v1/lookup?uid={uid}',
         'method' => 'GET',
         'header' => 'X-API-KEY',
@@ -77,6 +77,17 @@ function uid_load_providers(): array {
         }
         if (($p['name'] ?? '') === 'FF Checker (নিজের API)') {
             $p['name'] = 'SFTFF (নিজের API)';
+        }
+        // FreeUniPin catalog names its Free Fire services without the words
+        // "Free Fire" (UID TOPUP (BD), WEEKLY LITE, LAVEL UP PASS, FF LIKE),
+        // so always add those aliases to the SFTFF provider's match list —
+        // otherwise the Check button never appears on those pages.
+        if (strpos((string)($p['url'] ?? ''), 'sftuid.onrender.com/api/v1/lookup') !== false) {
+            $aliases = 'uid topup,weekly lite,weekly membership,level up pass,lavel up pass,ff like';
+            $have = strtolower((string)($p['games'] ?? ''));
+            foreach (explode(',', $aliases) as $a) {
+                if (strpos($have, $a) === false) $p['games'] = trim((string)($p['games'] ?? '') . ',' . $a, ',');
+            }
         }
         // Config fallback: a key in config.secrets.php (SFTFF_API_KEY)
         // fills the SFTFF provider when no key was saved in admin.
