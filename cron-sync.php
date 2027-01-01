@@ -49,11 +49,6 @@ try { $b2g_checked = bay2game_poll_processing(15); if ($b2g_checked) echo "Bay2G
 // ZBR X LIKE: resolve orders stuck "processing" after a timeout (safe to resubmit — see includes/zbrlike.php).
 try { $zbr_checked = zbrlike_poll_processing(15); if ($zbr_checked) echo "ZBR X LIKE orders re-checked: $zbr_checked\n"; } catch (Throwable $e) { echo "ZBR X LIKE poll error: " . $e->getMessage() . "\n"; }
 
-if (!bay2game_configured()) {
-    http_response_code(500);
-    echo "No catalog provider is configured (set BAY2GAME_API_KEY in config.secrets.php).\n";
-    exit;
-}
 
 // Free-host cron services can overlap when one provider request is slow. A
 // short file lock makes the sync single-flight: the next scheduled run will
@@ -67,7 +62,17 @@ if (!$lock || !@flock($lock, LOCK_EX | LOCK_NB)) {
     exit;
 }
 
-set_time_limit(25);
+set_time_limit(110);
+
+// Free Unipin live catalog: new products auto-add, price changes auto-update
+// (price_locked products keep Saif's manual price), removed packages disabled.
+try {
+    $fu_start = date('Y-m-d H:i:s');
+    $fu = freeunipin_sync_live_catalog();
+    $off = db()->prepare("UPDATE products SET status=0 WHERE provider_name='freeunipin' AND provider_source_id IS NOT NULL AND provider_source_id<>'' AND (provider_updated_at IS NULL OR provider_updated_at < ?) AND status=1");
+    $off->execute([$fu_start]);
+    echo "Free Unipin catalog sync: pages {$fu['pages']}, games added {$fu['games']}, packages added {$fu['packages_added']}, updated {$fu['packages_updated']}, removed-disabled " . $off->rowCount() . "\n";
+} catch (Throwable $e) { echo "Free Unipin catalog sync error: " . $e->getMessage() . "\n"; }
 
 if (bay2game_configured()) {
     $b = bay2game_sync_all_games(12);
