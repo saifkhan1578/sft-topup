@@ -58,7 +58,7 @@ function uid_freeunipin_provider(): array {
     ];
 }
 
-/** Saif's own SFTFF API — fallback provider for Free Fire (BD). */
+/** Saif's own SFTFF API — primary provider for Free Fire (BD). */
 function uid_ffchecker_provider(): array {
     return [
         'name' => 'SFTFF (নিজের API)',
@@ -126,15 +126,23 @@ function uid_load_providers(): array {
     if (!$has_checker) {
         array_unshift($out, array_merge(uid_default_provider(), uid_ffchecker_provider()));
     }
-    // FreeUniPin CheckUID first: docs section 7, no auth, ~1.5s. SFTFF
-    // bot login can hang on 429, so it stays as fallback only.
+    // FreeUniPin CheckUID (docs section 7, no auth) is fallback only.
     $has_fu = false;
     foreach ($out as $p) {
         if (strpos((string)($p['url'] ?? ''), 'freeunipin.com/api/checkuid') !== false) { $has_fu = true; break; }
     }
     if (!$has_fu) {
-        array_unshift($out, array_merge(uid_default_provider(), uid_freeunipin_provider()));
+        $out[] = array_merge(uid_default_provider(), uid_freeunipin_provider());
     }
+    // Saif's order: SFTFF first, FreeUniPin fallback, others after —
+    // regardless of the order saved in admin.
+    $rank = function (array $p): int {
+        $u = (string)($p['url'] ?? '');
+        if (strpos($u, 'sftuid.onrender.com/api/v1/lookup') !== false) return 0;
+        if (strpos($u, 'freeunipin.com/api/checkuid') !== false) return 1;
+        return 2;
+    };
+    usort($out, fn($a, $b) => $rank($a) <=> $rank($b));
     return $out;
 }
 
@@ -251,10 +259,10 @@ function uid_call_provider(array $p, string $uid, string $server = ''): array {
         $opts = [
             CURLOPT_RETURNTRANSFER => true,
             CURLOPT_HTTPHEADER => $hdrs,
-            CURLOPT_CONNECTTIMEOUT => 10,
-            // SFTFF is on Render free tier: a sleeping instance can take
-            // 30s+ to wake, so 12s timed out with HTTP 0 and no name.
-            CURLOPT_TIMEOUT => 45,
+            CURLOPT_CONNECTTIMEOUT => 8,
+            // SFTFF primary, but cap at 18s so a 429-hung bot login does
+            // not leave the user stuck — FreeUniPin fallback runs after.
+            CURLOPT_TIMEOUT => strpos($call_url, 'sftuid.onrender.com') !== false ? 18 : 15,
             CURLOPT_FOLLOWLOCATION => true,
             CURLOPT_MAXREDIRS => 2,
             CURLOPT_SSL_VERIFYPEER => true,
@@ -302,11 +310,12 @@ function check_player_uid(string $uid, string $gamecode, string $service_name = 
     foreach ($providers as $p) {
         $cache_key = substr(md5(strtolower((string)$p['name'] . '|' . (string)$p['games'])), 0, 10) . ':' . $uid . ($server !== '' ? '@' . $server : '');
         $cached = get_cached_nickname($pdo, $cache_key);
-        if ($cached) return ['success' => true, 'nickname' => $cached['nickname'], 'region' => $cached['region'], 'source' => 'cache'];
+        if ($cached) return ['success' => true, 'nickname' => $cached['nickname'], 'region' => $cached['region'], 'source' => 'cache', 'provider' => (string)$p['name']];
         $r = uid_call_provider($p, $uid, $server);
         if ($r['success']) {
             save_nickname_cache($pdo, $cache_key, $r['nickname'], (string)$r['region']);
             $r['source'] = 'api';
+            $r['provider'] = (string)$p['name'];
             return $r;
         }
         $last = $r;
