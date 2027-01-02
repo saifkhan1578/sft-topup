@@ -32,8 +32,7 @@ if ($state === 'ok' && $_SERVER['REQUEST_METHOD'] === 'POST') {
         throttle_hit('payreq_pay', 600);
         $method = strtolower((string)($_POST['method'] ?? 'bdt'));
         $payer = (string)($_POST['payer_name'] ?? '');
-        if ($method === 'usdt') $res = pay_request_start_usdt($pay_code, $payer, $token);
-        else                    $res = pay_request_start_payment($pay_code, $payer, $token);
+        $res = pay_request_start_payment($pay_code, $payer, $token); // SFT PAY gateway only (Binance inside checkout)
         if (!empty($res['success'])) { header('Location: ' . $res['url']); exit; }
         $error = (string)($res['message'] ?? 'পেমেন্ট শুরু করা যায়নি।');
         $pr = pay_request_get_by_code($pay_code);
@@ -47,15 +46,7 @@ $game_img = $pr ? (img_src($pr['service_image'] ?? null, $pr['provider_image'] ?
 $busy = $pr && $pr['status'] === 'paying' && !empty($pr['paying_started_at']) && ($pr['paying_token'] ?? '') !== $token
         && strtotime((string)$pr['paying_started_at']) > time() - PAYREQ_LOCK_MINUTES * 60;
 
-$usdt_ok = false; $usdt_amount = 0.0; $usdt_why = '';
-if ($pr && $state === 'ok') { try { [$usdt_ok, $usdt_amount, $usdt_why] = pay_request_usdt_quote($pr); } catch (Throwable $e) { $usdt_ok = false; } }
-$contacts = sft_pay_contacts();
-$wa_link = $contacts['wa'];
-$wa_has = $wa_link !== '';
-$tg_link = $contacts['tg'];
-$wa_text = "আসসালামু আলাইকুম, পে-লিংকে পেমেন্ট ভেরিফাই নিয়ে সমস্যা হচ্ছে।\nলিংক কোড: " . $pay_code . ($pr ? "\nঅর্ডার: " . (string)$pr['order_no'] . "\nপরিমাণ: ৳" . number_format((float)$pr['amount_bdt'], 2) : '');
-$wa_url = $wa_has ? sft_help_wa_url($wa_link, $wa_text) : '';
-$pick = (isset($_POST['method']) && strtolower((string)$_POST['method']) === 'usdt' && $usdt_ok) ? 'usdt' : 'bdt';
+$pick = 'bdt';
 
 require 'includes/header.php';
 ?>
@@ -158,27 +149,13 @@ require 'includes/header.php';
         <div class="pr-opts">
             <label class="pr-opt">
                 <input type="radio" name="method" value="bdt" <?= $pick === 'bdt' ? 'checked' : '' ?>>
-                <span class="box"><span class="t">BDT ৳</span><span class="a" data-no-currency>৳<?= number_format((float)$pr['amount_bdt'], 2) ?></span><span class="d">বিকাশ, নগদ, রকেট, কার্ড</span></span>
+                <span class="box"><span class="t">BDT ৳</span><span class="a" data-no-currency>৳<?= number_format((float)$pr['amount_bdt'], 2) ?></span><span class="d">বিকাশ, নগদ, রকেট, Binance</span></span>
                 <span class="tag">সাজেস্টেড</span>
-            </label>
-            <label class="pr-opt">
-                <input type="radio" name="method" value="usdt" <?= $pick === 'usdt' ? 'checked' : '' ?> <?= $usdt_ok ? '' : 'disabled' ?>>
-                <span class="box"><span class="t">USDT ₮</span><span class="a"><?= $usdt_ok ? number_format($usdt_amount, 2) . ' USDT' : '—' ?></span><span class="d"><?= $usdt_ok ? 'ক্রিপ্টো (BEP20 / অটো ভেরিফাই)' : e($usdt_why ?: 'এখন চালু নেই') ?></span></span>
             </label>
         </div>
         <button type="submit" class="w-full btn-glow text-slate-800 py-3 rounded-xl font-bold text-sm" id="pr-pay-btn">
             <i class="fas fa-lock mr-1"></i> <span id="pr-pay-lbl" data-no-currency>৳<?= number_format((float)$pr['amount_bdt'], 2) ?> পেমেন্ট করুন</span>
         </button>
-        <script>
-        (function () {
-            var lbl = document.getElementById('pr-pay-lbl');
-            var bdt = <?= json_encode('৳' . number_format((float)$pr['amount_bdt'], 2) . ' পেমেন্ট করুন') ?>;
-            var usdt = <?= json_encode(number_format($usdt_amount, 2) . ' USDT পেমেন্ট করুন') ?>;
-            function sync() { var c = document.querySelector('input[name=method]:checked'); lbl.textContent = (c && c.value === 'usdt') ? usdt : bdt; }
-            document.querySelectorAll('input[name=method]').forEach(function (r) { r.addEventListener('change', sync); });
-            sync();
-        })();
-        </script>
         <p class="text-[11px] text-slate-400 text-center mt-3">লগইন বা অ্যাকাউন্ট লাগবে না। পেমেন্ট নিরাপদ গেটওয়ে দিয়ে হয়, আর টাকা কাটার পর <?= e($requester) ?>-এর অর্ডার নিজে থেকেই প্রসেস হয়ে যাবে।</p>
     </form>
     <?php endif; ?>
