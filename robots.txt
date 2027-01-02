@@ -1,0 +1,7 @@
+User-agent: *
+Allow: /
+Disallow: /sft_bhai_admin/
+Disallow: /account.php
+Disallow: /history.php
+Disallow: /add-money.php
+Sitemap: https://sfttopup.onrender.com/sitemap.xml
