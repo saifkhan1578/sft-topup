@@ -20,9 +20,9 @@ require 'includes/header.php';
 
 <?php
 $home_social = [
-    ['key' => 'community_telegram_link', 'fallback' => 'telegram_link', 'name' => 'Telegram', 'handle' => 'Join the live community', 'icon' => 'fa-telegram-plane', 'class' => 'home-social-telegram', 'accent' => 'Community updates, offers & instant support'],
+    ['key' => 'community_telegram_link', 'fallback' => 'telegram_link', 'name' => 'Telegram', 'default' => 'https://t.me/saifbhai1111', 'handle' => 'Join the live community', 'icon' => 'fa-telegram-plane', 'class' => 'home-social-telegram', 'accent' => 'Community updates, offers & instant support'],
     ['key' => 'community_facebook_link', 'fallback' => 'facebook_link', 'name' => 'Facebook', 'handle' => 'Follow our official page', 'icon' => 'fa-facebook-f', 'class' => 'home-social-facebook', 'accent' => 'New offers, announcements & gaming posts'],
-    ['key' => 'community_youtube_link', 'fallback' => 'youtube_link', 'name' => 'YouTube', 'handle' => 'Watch and subscribe', 'icon' => 'fa-youtube', 'class' => 'home-social-youtube', 'accent' => 'Top-up tutorials, tips & new videos'],
+    ['key' => 'community_youtube_link', 'fallback' => 'youtube_link', 'name' => 'YouTube', 'default' => 'https://www.youtube.com/@sftteambd', 'handle' => 'Watch and subscribe', 'icon' => 'fa-youtube', 'class' => 'home-social-youtube', 'accent' => 'Top-up tutorials, tips & new videos'],
     ['key' => 'community_tiktok_link', 'fallback' => 'tiktok_link', 'name' => 'TikTok', 'handle' => 'Follow for quick tips', 'icon' => 'fa-tiktok', 'class' => 'home-social-tiktok', 'accent' => 'Short gaming tips, offers & highlights'],
 ];
 $home_social_active = $home_social;
@@ -423,7 +423,7 @@ function sftImgRetry(img){
     </div>
     <?php if ($home_social_active): ?>
     <div class="home-social-grid">
-        <?php foreach ($home_social_active as $social): $social_url = trim((string)get_setting($social['key'], get_setting($social['fallback'] ?? '', ''))); $social_ready = $social_url !== '' && $social_url !== '#'; $social_href = $social_ready ? $social_url : '#'; ?>
+        <?php foreach ($home_social_active as $social): $social_url = trim((string)get_setting($social['key'], get_setting($social['fallback'] ?? '', ''))); if ($social_url === '' || $social_url === '#') $social_url = $social['default'] ?? ''; $social_ready = $social_url !== '' && $social_url !== '#'; $social_href = $social_ready ? $social_url : '#'; ?>
         <a href="<?= e($social_href) ?>" <?= $social_ready ? 'target="_blank" rel="noopener noreferrer"' : 'data-no-pjax onclick="event.preventDefault();"' ?> class="home-social-card <?= e($social['class']) ?> <?= $social_ready ? '' : 'is-disabled' ?>" data-social-channel="<?= e(strtolower($social['name'])) ?>">
             <span class="home-social-icon"><i class="fab <?= e($social['icon']) ?>"></i></span><span class="home-social-name"><?= e($social['name']) ?></span><span class="home-social-handle"><?= e($social_ready ? $social['handle'] : 'Channel link not set') ?></span><span class="home-social-arrow"><?= $social_ready ? 'Open channel' : 'Channel unavailable' ?> <i class="fas <?= $social_ready ? 'fa-arrow-up-right-from-square' : 'fa-link-slash' ?> ml-1"></i></span>
         </a>
