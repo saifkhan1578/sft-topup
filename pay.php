@@ -46,6 +46,12 @@ $game_img = $pr ? (img_src($pr['service_image'] ?? null, $pr['provider_image'] ?
 $busy = $pr && $pr['status'] === 'paying' && !empty($pr['paying_started_at']) && ($pr['paying_token'] ?? '') !== $token
         && strtotime((string)$pr['paying_started_at']) > time() - PAYREQ_LOCK_MINUTES * 60;
 
+$contacts = sft_pay_contacts();
+$wa_link = $contacts['wa'];
+$wa_has = $wa_link !== '';
+$tg_link = $contacts['tg'];
+$wa_text = "আসসালামু আলাইকুম, পে-লিংকে পেমেন্ট ভেরিফাই নিয়ে সমস্যা হচ্ছে।\nলিংক কোড: " . $pay_code . ($pr ? "\nঅর্ডার: " . (string)$pr['order_no'] . "\nপরিমাণ: ৳" . number_format((float)$pr['amount_bdt'], 2) : '');
+$wa_url = $wa_has ? sft_help_wa_url($wa_link, $wa_text) : '';
 $pick = 'bdt';
 
 require 'includes/header.php';
