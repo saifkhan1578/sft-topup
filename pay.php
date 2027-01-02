@@ -58,11 +58,11 @@ require 'includes/header.php';
 ?>
 <style>
     .pr-hero { position:relative; overflow:hidden; border-radius:26px; padding:22px 18px; color:#fff; text-align:center;
-        background:linear-gradient(135deg,#0f766e,#059669 45%,#7c3aed); box-shadow:0 26px 46px -24px rgba(15,118,110,.7); }
+        background:linear-gradient(150deg,#04120d,#062e22 55%,#0a3d2c); border:1px solid rgba(52,211,153,.35); box-shadow:0 26px 46px -24px rgba(4,18,13,.9); }
     .pr-hero i.pr-ic { font-size:34px; display:block; margin-bottom:8px; animation:prBob 2s ease-in-out infinite; }
     @keyframes prBob { 0%,100%{ transform:translateY(0) rotate(-4deg);} 50%{ transform:translateY(-7px) rotate(4deg);} }
     @media (prefers-reduced-motion: reduce) { .pr-hero i.pr-ic { animation:none; } }
-    .pr-what { display:flex; align-items:center; gap:12px; background:rgba(255,255,255,.16); border-radius:16px; padding:10px 12px; margin-top:14px; text-align:left; }
+    .pr-what { display:flex; align-items:center; gap:12px; background:rgba(52,211,153,.10); border:1px solid rgba(52,211,153,.25); border-radius:16px; padding:10px 12px; margin-top:14px; text-align:left; }
     .pr-what img { width:52px; height:52px; border-radius:12px; object-fit:cover; background:rgba(255,255,255,.2); flex-shrink:0; }
     .pr-wa { flex-wrap:wrap; display:flex; align-items:center; gap:10px; border-radius:16px; padding:11px 13px; margin-bottom:12px; font-size:12.5px; font-weight:700; line-height:1.5;
         background:#ecfdf5; border:1px solid #a7f3d0; color:#065f46; }
@@ -80,6 +80,12 @@ require 'includes/header.php';
     .pr-opt input:disabled + .box { opacity:.5; cursor:not-allowed; }
     .pr-opt .t { font-weight:800; font-size:13.5px; } .pr-opt .a { font-weight:800; font-size:16px; color:#059669; } .pr-opt .d { font-size:10.5px; color:#64748b; }
     .pr-opt .tag { position:absolute; top:-8px; right:10px; background:#059669; color:#fff; font-size:9.5px; font-weight:800; padding:2px 8px; border-radius:999px; }
+    form.glass { background:linear-gradient(160deg,#0a1712,#0d2018) !important; border:1px solid rgba(52,211,153,.28) !important; color:#e8f3ee; box-shadow:0 24px 44px -24px rgba(4,18,13,.85); }
+    form.glass label, form.glass p.block { color:#a7c4b8 !important; }
+    form.glass input[type="text"] { background:#0f241b !important; border-color:rgba(52,211,153,.3) !important; color:#e8f3ee !important; }
+    form.glass .pr-opt .box { background:#0f241b; border-color:rgba(52,211,153,.45); color:#e8f3ee; }
+    form.glass .pr-opt .d { color:#8fb3a4; }
+    form.glass .pr-opt .a { color:#34d399; }
 </style>
 <section class="animate-fade-in pt-2">
 <?php if ($state === 'ok'): ?>
