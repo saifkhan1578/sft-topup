@@ -2,6 +2,7 @@
 .github
 *.md
 *.txt
+!robots.txt
 *.sql
 .env
 reset-admin.php

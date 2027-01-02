@@ -1,6 +1,7 @@
 <?php
 require 'config.php';
 require_ajax_post();
+verify_csrf();
 header('Content-Type: application/json');
 
 $user = get_user();
