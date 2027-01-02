@@ -85,7 +85,6 @@ $gateway_amount = from_bdt($amount_bdt, $payment_currency, $rate);
 
 if ($payment_method === 'wallet' || $payment_method === 'squad') {
     $pdo = db();
-    $committed = false;
     $pdo->beginTransaction();
     try {
         // Lock this user's row first: it serialises parallel submits (double tap, two tabs, a retry
@@ -111,7 +110,6 @@ if ($payment_method === 'wallet' || $payment_method === 'squad') {
             throw new RuntimeException('Wallet charge was already applied');
         }
         $pdo->commit();
-        $committed = true;
         if ($applied_coupon) { try { growth_redeem_order_coupon_if_any($order_id); } catch (Throwable $e) {} }
         try { save_game_id((int)$user['id'], $service_id, $player_id, $server_id, $char_name, trim((string)($_POST['save_id_label'] ?? ''))); } catch (Throwable $e) {}
 
@@ -142,12 +140,6 @@ if ($payment_method === 'wallet' || $payment_method === 'squad') {
         redirect('history.php');
     } catch (Throwable $ex) {
         if ($pdo->inTransaction()) $pdo->rollBack();
-        // The money is already taken: never tell the user it failed, or they will order (and pay) again.
-        if ($committed) {
-            error_log('process-order post-payment error ' . $order_no . ': ' . $ex->getMessage());
-            flash_set('success', 'Order received. Order No: ' . $order_no . '. Please do not order again; check History for the status.');
-            redirect('history.php');
-        }
         // Only our own friendly message is shown; any other error stays in the server log.
         if (strpos($ex->getMessage(), 'Duplicate order:') === 0) {
             flash_set('success', 'এই অর্ডারটি এইমাত্র দেওয়া হয়েছে (Order No: ' . substr($ex->getMessage(), 16) . ')। দুইবার টাকা কাটা ঠেকাতে আবার নেওয়া হয়নি। History-তে দেখুন।');

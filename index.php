@@ -40,17 +40,15 @@ $home_social_active = $home_social;
     .home-community-title { margin-top:4px; font:800 18px 'Sora',sans-serif; letter-spacing:-.03em; }
     .home-community-sub { margin-top:5px; max-width:270px; color:rgba(255,255,255,.76); font-size:10.5px; line-height:1.5; }
     .home-community-mark { display:grid; place-items:center; width:39px; height:39px; flex-shrink:0; border-radius:14px; color:#fff; background:rgba(255,255,255,.14); border:1px solid rgba(255,255,255,.2); font-size:16px; }
-    .home-social-grid { display:flex; flex-direction:column; gap:8px; }
-    .home-social-card { display:flex; align-items:center; gap:12px; padding:11px 12px; border-radius:16px; background:#fff; color:#12352b; text-decoration:none; }
-    .home-social-card:hover { color:#12352b; background:#f0fdf7; }
-    .home-social-card:active { transform:scale(.98); }
-    .home-social-card:focus-visible { outline:3px solid #fbbf24; outline-offset:2px; }
-    .home-social-icon { display:grid; place-items:center; flex:none; width:42px; height:42px; border-radius:13px; color:#fff; background:var(--social-bg); font-size:19px; }
-    .home-social-text { flex:1; min-width:0; overflow-wrap:anywhere; }
-    .home-social-name { display:block; font-size:14px; font-weight:800; line-height:1.3; }
-    .home-social-handle { display:block; color:#5b6f68; font-size:11.5px; line-height:1.4; }
-    .home-social-go { flex:none; color:var(--social-bg); font-size:13px; }
-    .home-social-telegram { --social-bg:#229ed9; } .home-social-facebook { --social-bg:#1877f2; } .home-social-youtube { --social-bg:#e60023; } .home-social-tiktok { --social-bg:#111827; }
+    .home-social-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:7px; }
+    .home-social-card { display:flex; flex-direction:column; min-width:0; min-height:112px; padding:10px 9px; border:1px solid rgba(255,255,255,.18); border-radius:16px; color:#fff; text-decoration:none; background:rgba(255,255,255,.1); transition:transform .18s ease,background .18s ease; }
+    .home-social-card:hover { color:#fff; background:rgba(255,255,255,.18); transform:translateY(-2px); }
+    .home-social-card:active { transform:scale(.96); }
+    .home-social-icon { display:grid; place-items:center; width:29px; height:29px; margin-bottom:8px; border-radius:10px; color:#fff; background:var(--social-bg); font-size:14px; }
+    .home-social-name { font-size:11px; font-weight:800; }
+    .home-social-handle { display:block; margin-top:3px; color:rgba(255,255,255,.68); font-size:8.5px; line-height:1.35; }
+    .home-social-arrow { margin-top:auto; padding-top:7px; color:rgba(255,255,255,.8); font-size:9px; font-weight:800; }
+    .home-social-telegram { --social-bg:#229ed9; } .home-social-facebook { --social-bg:#1877f2; } .home-social-youtube { --social-bg:#ff0033; } .home-social-tiktok { --social-bg:#111827; }
     .home-community-empty { padding:12px; border-radius:15px; color:rgba(255,255,255,.78); background:rgba(255,255,255,.1); font-size:10.5px; line-height:1.5; }
     .home-section-heading { display:flex; align-items:end; justify-content:space-between; gap:10px; margin-bottom:10px; }
     .home-section-heading h3 { color:var(--home-ink); font:800 16px 'Sora',sans-serif; letter-spacing:-.02em; }
@@ -58,6 +56,7 @@ $home_social_active = $home_social;
     html[data-theme="dark"] .home-page { --home-ink:#e8f5ef; --home-muted:#91a89e; --home-line:rgba(255,255,255,.09); }
     html[data-theme="dark"] .home-trustbar { background:rgba(16,185,129,.12); color:#6ee7b7; border-color:rgba(16,185,129,.25); }
     .home-social-card.is-disabled { opacity:.72; }
+    @media(max-width:360px){ .home-social-card{min-height:0;flex-direction:row;align-items:center;gap:8px}.home-social-icon{margin:0}.home-social-arrow{margin-left:auto;padding:0} }
 </style>
 <div class="home-page">
 
@@ -426,7 +425,7 @@ function sftImgRetry(img){
     <div class="home-social-grid">
         <?php foreach ($home_social_active as $social): $social_url = trim((string)get_setting($social['key'], get_setting($social['fallback'] ?? '', ''))); $social_ready = $social_url !== '' && $social_url !== '#'; $social_href = $social_ready ? $social_url : '#'; ?>
         <a href="<?= e($social_href) ?>" <?= $social_ready ? 'target="_blank" rel="noopener noreferrer"' : 'data-no-pjax onclick="event.preventDefault();"' ?> class="home-social-card <?= e($social['class']) ?> <?= $social_ready ? '' : 'is-disabled' ?>" data-social-channel="<?= e(strtolower($social['name'])) ?>">
-            <span class="home-social-icon"><i class="fab <?= e($social['icon']) ?>"></i></span><span class="home-social-text"><span class="home-social-name"><?= e($social['name']) ?></span><span class="home-social-handle"><?= e($social_ready ? $social['handle'] : 'Link not added yet') ?></span></span><i class="home-social-go fas <?= $social_ready ? 'fa-chevron-right' : 'fa-link-slash' ?>"></i>
+            <span class="home-social-icon"><i class="fab <?= e($social['icon']) ?>"></i></span><span class="home-social-name"><?= e($social['name']) ?></span><span class="home-social-handle"><?= e($social_ready ? $social['handle'] : 'Channel link not set') ?></span><span class="home-social-arrow"><?= $social_ready ? 'Open channel' : 'Channel unavailable' ?> <i class="fas <?= $social_ready ? 'fa-arrow-up-right-from-square' : 'fa-link-slash' ?> ml-1"></i></span>
         </a>
         <?php endforeach; ?>
     </div>

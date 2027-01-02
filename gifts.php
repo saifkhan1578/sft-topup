@@ -47,22 +47,22 @@ require 'includes/header.php';
                     default => ['bg-slate-100 text-slate-500', ucfirst($g['status'])],
                 };
                 $occasion = match((string)($g['gift_type'] ?? 'custom')) {
-                    'birthday' => 'জন্মদিনের Gift',
-                    'girlfriend' => 'Special Gift',
-                    'friend' => 'বন্ধুর Gift',
-                    'puja' => 'পূজার Gift',
-                    'diwali' => 'দীপাবলি Gift',
-                    'eid' => 'ঈদ Gift',
-                    'eid_adha' => 'ঈদুল আযহা Gift',
-                    default => 'Custom Gift',
+                    'birthday' => '🎂 জন্মদিনের Gift',
+                    'girlfriend' => '💖 Special Gift',
+                    'friend' => '🤝 বন্ধুর Gift',
+                    'puja' => '🙏 পূজার Gift',
+                    'diwali' => '🪔 দীপাবলি Gift',
+                    'eid' => '🌙 ঈদ Gift',
+                    'eid_adha' => '🌙 ঈদুল আযহা Gift',
+                    default => '🎁 Custom Gift',
                 };
                 $link = rtrim(SITE_URL, '/') . '/gift-claim.php?code=' . rawurlencode($g['code']);
             ?>
             <div class="p-4 gift-card status-<?= e($g['status']) ?>">
                 <div class="flex justify-between items-start gap-2 mb-1.5">
                     <div class="min-w-0">
-                        <p class="font-bold text-slate-700 text-sm "><?= e($g['service_name']) ?> — <?= e($g['product_name']) ?></p>
-                        <p class="text-[10px] font-semibold text-fuchsia-500 mt-0.5"><i class="fas fa-gift mr-1"></i><?= e($occasion) ?></p>
+                        <p class="font-bold text-slate-700 text-sm truncate"><?= e($g['service_name']) ?> — <?= e($g['product_name']) ?></p>
+                        <p class="text-[10px] font-semibold text-fuchsia-500 mt-0.5"><?= e($occasion) ?></p>
                         <p class="text-xs text-slate-400"><?= date('d M Y, h:i A', strtotime($g['created_at'])) ?></p>
                     </div>
                     <div class="text-right flex-shrink-0">

@@ -68,14 +68,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 require 'includes/header.php';
 ?>
 <style>
-    .gift-hero { position:relative; overflow:hidden; border-radius:24px; padding:26px 18px 18px; text-align:center; color:#fff; background:#6d28d9; }
-    .gift-hero::before { content:''; position:absolute; top:0; bottom:0; left:24px; width:16px; background:#fbbf24; opacity:.9; }
-    .gift-hero::after { content:''; position:absolute; left:0; right:0; top:20px; height:16px; background:#fbbf24; opacity:.9; }
-    .gift-hero > * { position:relative; z-index:1; }
-    .gift-hero i.gift-icon { display:grid; place-items:center; width:66px; height:66px; margin:0 auto 12px; border-radius:50%; background:#fff; color:#6d28d9; font-size:28px; box-shadow:0 0 0 6px #fbbf24; }
-    .gift-what { display:flex; align-items:center; gap:12px; background:#fff; color:#2e1065; border-radius:16px; padding:11px 12px; margin-top:16px; text-align:left; }
-    .gift-what p { color:#2e1065 !important; overflow-wrap:anywhere; }
-    .gift-what img { width:52px; height:52px; border-radius:12px; object-fit:cover; flex-shrink:0; }
+    .gift-hero { position: relative; overflow: hidden; border-radius: 24px; padding: 22px 18px; text-align: center; color: #fff;
+        background: linear-gradient(135deg,#a21caf,#7c3aed 55%,#4338ca); }
+    .gift-hero i.gift-icon { font-size: 34px; display:block; margin-bottom: 8px; animation: giftBounce 1.8s ease-in-out infinite; }
+    @keyframes giftBounce { 0%,100% { transform: translateY(0) rotate(-4deg); } 50% { transform: translateY(-8px) rotate(4deg); } }
+    @media (prefers-reduced-motion: reduce) { .gift-hero i.gift-icon { animation: none; } }
+    .gift-what { display:flex; align-items:center; gap:12px; background:rgba(255,255,255,.14); border-radius:16px; padding:10px 12px; margin-top:14px; text-align:left; }
+    .gift-what img { width:52px; height:52px; border-radius:12px; object-fit:cover; background:rgba(255,255,255,.2); flex-shrink:0; }
 </style>
 <section class="animate-fade-in">
     <?php if (!$gift): ?>
@@ -102,7 +101,7 @@ require 'includes/header.php';
             <img src="<?= e($game_img) ?>" alt="" onerror="this.src='assets/icon-192.png'">
             <div class="min-w-0">
                 <p class="text-[11px]" style="color:rgba(255,255,255,.75);">Game</p>
-                <p class="font-bold text-base"><?= e($game_name) ?></p>
+                <p class="font-bold text-base truncate"><?= e($game_name) ?></p>
                 <p class="text-sm font-semibold"><?= e($pack_name) ?></p>
             </div>
             <div class="ml-auto text-right flex-shrink-0">
