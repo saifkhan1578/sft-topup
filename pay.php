@@ -74,7 +74,7 @@ require 'includes/header.php';
     .pr-opts { display:grid; grid-template-columns:1fr; gap:10px; margin:2px 0 14px; }
     .pr-opt { position:relative; display:block; cursor:pointer; }
     .pr-opt input { position:absolute; opacity:0; pointer-events:none; }
-    .pr-opt .box { display:flex; flex-direction:column; gap:2px; border:2px solid #e2e8f0; border-radius:16px; padding:11px 12px; background:#fff; transition:border-color .15s, box-shadow .15s; min-height:78px; }
+    .pr-opt .box { display:flex; flex-direction:column; gap:2px; border:2px solid #e2e8f0; border-radius:16px; padding:11px 12px; background:#fff; transition:border-color .15s, box-shadow .15s; }
     html[data-theme="dark"] .pr-opt .box { background:#111b17; border-color:rgba(255,255,255,.12); color:#e8f3ee; }
     .pr-opt input:checked + .box { border-color:#059669; box-shadow:0 0 0 3px rgba(5,150,105,.18); }
     .pr-opt input:disabled + .box { opacity:.5; cursor:not-allowed; }
