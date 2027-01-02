@@ -65,7 +65,7 @@ require 'includes/header.php';
     .pr-wa span { flex:1 1 150px; min-width:0; }
     .pr-wa a:first-of-type { margin-left:auto; }
     .pr-wa a { flex:none; background:#16a34a; color:#fff; text-decoration:none; font-weight:800; font-size:12px; padding:8px 13px; border-radius:11px; }
-    .pr-opts { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin:2px 0 14px; }
+    .pr-opts { display:grid; grid-template-columns:1fr; gap:10px; margin:2px 0 14px; }
     .pr-opt { position:relative; display:block; cursor:pointer; }
     .pr-opt input { position:absolute; opacity:0; pointer-events:none; }
     .pr-opt .box { display:flex; flex-direction:column; gap:2px; border:2px solid #e2e8f0; border-radius:16px; padding:11px 12px; background:#fff; transition:border-color .15s, box-shadow .15s; min-height:78px; }
