@@ -57,7 +57,7 @@ $pick = 'bdt';
 require 'includes/header.php';
 ?>
 <style>
-    .pr-hero { position:relative; overflow:hidden; border-radius:26px; padding:22px 18px; color:#fff; text-align:center;
+    .pr-hero { position:relative; overflow:hidden; border-radius:26px; padding:26px 20px; margin-bottom:14px; color:#fff; text-align:center;
         background:linear-gradient(150deg,#04120d,#062e22 55%,#0a3d2c); border:1px solid rgba(52,211,153,.35); box-shadow:0 26px 46px -24px rgba(4,18,13,.9); }
     .pr-hero i.pr-ic { font-size:34px; display:block; margin-bottom:8px; animation:prBob 2s ease-in-out infinite; }
     @keyframes prBob { 0%,100%{ transform:translateY(0) rotate(-4deg);} 50%{ transform:translateY(-7px) rotate(4deg);} }

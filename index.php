@@ -32,7 +32,7 @@ $home_social_active = $home_social;
     .home-trustbar { display:flex; align-items:center; gap:9px; padding:9px 12px; margin-bottom:12px; border:1px solid rgba(16,185,129,.16); border-radius:15px; background:rgba(236,253,245,.72); color:#047857; font-size:10px; font-weight:800; }
     .home-trustbar .pulse { width:7px; height:7px; flex-shrink:0; border-radius:50%; background:#10b981; box-shadow:0 0 0 5px rgba(16,185,129,.12); animation:homePulse 1.8s ease-in-out infinite; }
     @keyframes homePulse { 0%,100%{opacity:1} 50%{opacity:.45} }
-    .home-community { position:relative; overflow:hidden; margin:0 0 18px; padding:16px; border-radius:24px; background:radial-gradient(70% 100% at 100% 0%,rgba(251,191,36,.2),transparent 55%),linear-gradient(135deg,#0f2f28 0%,#047857 60%,#312e81 100%); box-shadow:0 20px 38px -24px rgba(4,120,87,.72); }
+    .home-community { position:relative; overflow:visible; margin:0 0 18px; padding:16px; border-radius:24px; background:radial-gradient(70% 100% at 100% 0%,rgba(251,191,36,.2),transparent 55%),linear-gradient(135deg,#0f2f28 0%,#047857 60%,#312e81 100%); box-shadow:0 20px 38px -24px rgba(4,120,87,.72); }
     .home-community::after { content:''; position:absolute; width:180px; height:180px; right:-80px; top:-85px; border:1px solid rgba(255,255,255,.15); border-radius:50%; box-shadow:0 0 0 17px rgba(255,255,255,.04),0 0 0 35px rgba(255,255,255,.025); pointer-events:none; }
     .home-community > * { position:relative; z-index:1; }
     .home-community-head { display:flex; align-items:flex-start; justify-content:space-between; gap:10px; margin-bottom:12px; color:#fff; }
@@ -40,13 +40,13 @@ $home_social_active = $home_social;
     .home-community-title { margin-top:4px; font:800 18px 'Sora',sans-serif; letter-spacing:-.03em; }
     .home-community-sub { margin-top:5px; max-width:270px; color:rgba(255,255,255,.76); font-size:10.5px; line-height:1.5; }
     .home-community-mark { display:grid; place-items:center; width:39px; height:39px; flex-shrink:0; border-radius:14px; color:#fff; background:rgba(255,255,255,.14); border:1px solid rgba(255,255,255,.2); font-size:16px; }
-    .home-social-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:7px; }
-    .home-social-card { display:flex; flex-direction:column; min-width:0; min-height:112px; padding:10px 9px; border:1px solid rgba(255,255,255,.18); border-radius:16px; color:#fff; text-decoration:none; background:rgba(255,255,255,.1); transition:transform .18s ease,background .18s ease; }
+    .home-social-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; }
+    .home-social-card { display:flex; flex-direction:column; min-width:0; min-height:0; padding:14px 12px; overflow:visible; border:1px solid rgba(255,255,255,.18); border-radius:16px; color:#fff; text-decoration:none; background:rgba(255,255,255,.1); transition:transform .18s ease,background .18s ease; }
     .home-social-card:hover { color:#fff; background:rgba(255,255,255,.18); transform:translateY(-2px); }
     .home-social-card:active { transform:scale(.96); }
-    .home-social-icon { display:grid; place-items:center; width:29px; height:29px; margin-bottom:8px; border-radius:10px; color:#fff; background:var(--social-bg); font-size:14px; }
+    .home-social-icon { display:grid; place-items:center; width:38px; height:38px; margin-bottom:9px; border-radius:12px; color:#fff; background:var(--social-bg); font-size:18px; line-height:1; overflow:visible; } .home-social-icon i{line-height:1}
     .home-social-name { font-size:11px; font-weight:800; }
-    .home-social-handle { display:block; margin-top:3px; color:rgba(255,255,255,.68); font-size:8.5px; line-height:1.35; }
+    .home-social-handle { display:block; margin-top:3px; color:rgba(255,255,255,.75); font-size:9.5px; line-height:1.45; overflow-wrap:anywhere; }
     .home-social-arrow { margin-top:auto; padding-top:7px; color:rgba(255,255,255,.8); font-size:9px; font-weight:800; }
     .home-social-telegram { --social-bg:#229ed9; } .home-social-facebook { --social-bg:#1877f2; } .home-social-youtube { --social-bg:#ff0033; } .home-social-tiktok { --social-bg:#111827; }
     .home-community-empty { padding:12px; border-radius:15px; color:rgba(255,255,255,.78); background:rgba(255,255,255,.1); font-size:10.5px; line-height:1.5; }
