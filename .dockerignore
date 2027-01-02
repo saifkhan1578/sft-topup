@@ -9,3 +9,5 @@ reset-admin.php
 reset-admin-v2.php
 *.sql
 config.secrets.php
+
+!robots.txt
