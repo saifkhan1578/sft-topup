@@ -41,13 +41,13 @@ $home_social_active = $home_social;
     .home-community-sub { margin-top:5px; max-width:270px; color:rgba(255,255,255,.76); font-size:10.5px; line-height:1.5; }
     .home-community-mark { display:grid; place-items:center; width:39px; height:39px; flex-shrink:0; border-radius:14px; color:#fff; background:rgba(255,255,255,.14); border:1px solid rgba(255,255,255,.2); font-size:16px; }
     .home-social-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; }
-    .home-social-card { display:flex; flex-direction:column; min-width:0; min-height:0; padding:14px 12px; overflow:visible; border:1px solid rgba(255,255,255,.18); border-radius:16px; color:#fff; text-decoration:none; background:rgba(255,255,255,.1); transition:transform .18s ease,background .18s ease; }
+    .home-social-card { display:flex; flex-direction:row; align-items:center; gap:10px; min-width:0; min-height:0; padding:14px 12px; overflow:visible; border:1px solid rgba(255,255,255,.18); border-radius:16px; color:#fff; text-decoration:none; background:rgba(255,255,255,.1); transition:transform .18s ease,background .18s ease; }
     .home-social-card:hover { color:#fff; background:rgba(255,255,255,.18); transform:translateY(-2px); }
     .home-social-card:active { transform:scale(.96); }
-    .home-social-icon { display:grid; place-items:center; width:38px; height:38px; margin-bottom:9px; border-radius:12px; color:#fff; background:var(--social-bg); font-size:18px; line-height:1; overflow:visible; } .home-social-icon i{line-height:1}
-    .home-social-name { font-size:11px; font-weight:800; }
-    .home-social-handle { display:block; width:100%; margin-top:3px; color:rgba(255,255,255,.75); font-size:9.5px; line-height:1.45; overflow-wrap:normal; word-break:normal; writing-mode:horizontal-tb; } .home-social-name,.home-social-arrow{width:100%;word-break:normal;overflow-wrap:normal;writing-mode:horizontal-tb} .home-social-card>*{flex:none}
-    .home-social-arrow { margin-top:auto; padding-top:7px; color:rgba(255,255,255,.8); font-size:9px; font-weight:800; }
+    .home-social-icon { display:grid; place-items:center; width:42px; height:42px; margin-bottom:0; flex:none; border-radius:12px; color:#fff; background:var(--social-bg); font-size:18px; line-height:1; overflow:visible; } .home-social-icon i{line-height:1}
+    .home-social-name { font-size:14px; font-weight:800; width:auto; }
+    .home-social-handle { display:none; width:100%; margin-top:3px; color:rgba(255,255,255,.75); font-size:9.5px; line-height:1.45; overflow-wrap:normal; word-break:normal; writing-mode:horizontal-tb; } .home-social-name,.home-social-arrow{width:100%;word-break:normal;overflow-wrap:normal;writing-mode:horizontal-tb} .home-social-card>*{flex:none}
+    .home-social-arrow { display:none; margin-top:auto; padding-top:7px; color:rgba(255,255,255,.8); font-size:9px; font-weight:800; }
     .home-social-telegram { --social-bg:#229ed9; } .home-social-facebook { --social-bg:#1877f2; } .home-social-youtube { --social-bg:#ff0033; } .home-social-tiktok { --social-bg:#111827; }
     .home-community-empty { padding:12px; border-radius:15px; color:rgba(255,255,255,.78); background:rgba(255,255,255,.1); font-size:10.5px; line-height:1.5; }
     .home-section-heading { display:flex; align-items:end; justify-content:space-between; gap:10px; margin-bottom:10px; }
