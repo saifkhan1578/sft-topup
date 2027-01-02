@@ -10,11 +10,10 @@ $categories = db()->query("SELECT * FROM categories WHERE status = 1 ORDER BY so
 // Fetch services/games
 $services = db()->query("SELECT s.*, c.name as category_name FROM services s JOIN categories c ON c.id = s.category_id WHERE s.status = 1 ORDER BY s.sort_order ASC, s.id ASC")->fetchAll();
 
-// Fetch latest orders — public live feed shows only PAID orders that are
-// processing/completed. Unpaid Instant Pay attempts (awaiting_payment),
-// cancelled and refunded orders must never appear here: they are not sales
-// and showing them scares customers.
-$latest_orders = db()->query("SELECT o.*, u.name as user_name, p.name as product_name, p.provider_pack, s.name as service_name, s.provider_game_code FROM orders o JOIN users u ON u.id = o.user_id JOIN products p ON p.id = o.product_id JOIN services s ON s.id = o.service_id WHERE o.payment_status = 'paid' AND o.status IN ('processing','completed') ORDER BY o.created_at DESC LIMIT 10")->fetchAll();
+// Fetch latest orders — public live feed hides only unpaid Instant Pay
+// attempts (awaiting_payment): no payment was made, so it is not an order
+// yet. Paid/processing/completed plus cancelled and refunded orders show.
+$latest_orders = db()->query("SELECT o.*, u.name as user_name, p.name as product_name, p.provider_pack, s.name as service_name, s.provider_game_code FROM orders o JOIN users u ON u.id = o.user_id JOIN products p ON p.id = o.product_id JOIN services s ON s.id = o.service_id WHERE o.status <> 'awaiting_payment' ORDER BY o.created_at DESC LIMIT 10")->fetchAll();
 
 require 'includes/header.php';
 ?>
@@ -401,7 +400,7 @@ function sftImgRetry(img){
                         <div class="text-xs text-slate-500"><?= e($latest_product_label) ?> • ****<?= e(substr($order['player_id'], -3)) ?></div>
                     </div>
                 </div>
-                <span class="text-[10px] font-bold px-2.5 py-1 rounded-full <?= $order['status'] === 'completed' ? 'bg-emerald-50 text-emerald-600' : 'bg-amber-50 text-amber-600' ?>">
+                <span class="text-[10px] font-bold px-2.5 py-1 rounded-full <?= $order['status'] === 'completed' ? 'bg-emerald-50 text-emerald-600' : (in_array($order['status'], ['cancelled','refunded','failed'], true) ? 'bg-rose-50 text-rose-600' : 'bg-amber-50 text-amber-600') ?>">
                     <?= e(ucfirst($order['status'])) ?>
                 </span>
             </div>
