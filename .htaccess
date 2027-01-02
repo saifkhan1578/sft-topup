@@ -2,7 +2,7 @@ Options -Indexes -MultiViews
 ServerSignature Off
 
 # Block secrets, logs, docs, SQL, backups
-<FilesMatch "(^\.|\.(txt|md|log|lock|sql|bak|old|orig|swp|ini|zip|tar|gz|env)$|^config\.secrets.*\.php$|^webhook_log\.php$)">
+<FilesMatch "(^Dockerfile$|^\.|\.(txt|md|log|lock|sql|bak|old|orig|swp|ini|zip|tar|gz|env)$|^config\.secrets.*\.php$|^webhook_log\.php$)">
     Require all denied
 </FilesMatch>
 

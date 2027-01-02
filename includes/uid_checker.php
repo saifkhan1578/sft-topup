@@ -289,10 +289,10 @@ function uid_call_provider(array $p, string $uid, string $server = ''): array {
                     return ['success' => true, 'nickname' => trim($nick), 'region' => $region !== null && $region !== '' ? $region : 'Unknown'];
                 }
             }
-            return ['success' => false, 'message' => 'Invalid UID', 'final' => true];
+            return ['success' => false, 'message' => 'Invalid UID']; // not final: let fallback provider try
         }
         if ($code === 429 || $code === 401 || $code === 403) { $last_message = 'API limit reached, trying next key'; continue; }
-        if ($code === 400 || $code === 402 || $code === 404) return ['success' => false, 'message' => 'Invalid UID', 'final' => true];
+        if ($code === 400 || $code === 402 || $code === 404) return ['success' => false, 'message' => 'Invalid UID']; // not final: fallback may still find it
         $last_message = $code === 0 ? 'Name check is taking long — please tap Check again in a moment' : 'Provider unavailable (HTTP ' . $code . ')';
     }
     return ['success' => false, 'message' => $last_message];
